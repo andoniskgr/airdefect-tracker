@@ -1,20 +1,36 @@
 import { TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ArrowUpDown } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useAuth } from "@/context/AuthContext";
+import {
+  effectiveSortKey,
+  isRecordFieldVisible,
+  type HideableRecordField,
+} from "@/utils/recordFieldVisibility";
 
 interface TableHeaderProps {
   handleSort: (column: string) => void;
   sortConfig: { key: string; direction: "asc" | "desc" };
 }
 
+type HeaderColumn = {
+  label: string;
+  column: string;
+  abbreviation?: string;
+  center?: boolean;
+  field?: HideableRecordField;
+};
+
 export const DefectTableHeader = ({
   handleSort,
   sortConfig,
 }: TableHeaderProps) => {
   const isMobile = useIsMobile();
+  const { userData } = useAuth();
+  const hidden = userData?.hiddenRecordFields;
+  const activeSortKey = effectiveSortKey(sortConfig.key, hidden);
 
   const getSortIndicator = (columnName: string) => {
-    if (sortConfig.key === columnName) {
+    if (activeSortKey === columnName) {
       return (
         <span className="ml-1 text-white">
           {sortConfig.direction === "asc" ? "↑" : "↓"}
@@ -30,13 +46,13 @@ export const DefectTableHeader = ({
     abbreviation?: string,
     centerAlign = false
   ) => {
-    // Use abbreviations on mobile, full labels on desktop
     const displayText = isMobile
       ? abbreviation || label
       : abbreviation || label;
 
     return (
       <TableHead
+        key={column}
         className={`${
           isMobile ? "text-xs px-0 py-2" : "text-lg px-0 py-3"
         } uppercase cursor-pointer text-white font-bold ${
@@ -55,49 +71,52 @@ export const DefectTableHeader = ({
     );
   };
 
-  // On mobile, show fewer columns
-  if (isMobile) {
-    return (
-      <TableHeader className="bg-slate-800 border-b border-slate-600">
-        <TableRow>
-          {renderSortableHeader("Time", "time")}
-          {renderSortableHeader("REG", "registration", "REG")}
-          {renderSortableHeader("STA", "station", "STA")}
-          {renderSortableHeader("Defect", "defect")}
-          {renderSortableHeader("DLY", "dly", undefined, true)}
-          {renderSortableHeader("SL", "sl", undefined, true)}
-          {renderSortableHeader("OK", "ok", undefined, true)}
-          <TableHead
-            className="text-xs uppercase px-0 py-2 text-white font-bold text-center"
-            style={{ textAlign: "center" }}
-          >
-            Actions
-          </TableHead>
-        </TableRow>
-      </TableHeader>
-    );
-  }
+  const columns: HeaderColumn[] = isMobile
+    ? [
+        { label: "Time", column: "time", field: "time" },
+        { label: "REG", column: "registration", abbreviation: "REG" },
+        { label: "STA", column: "station", abbreviation: "STA" },
+        { label: "Defect", column: "defect" },
+        { label: "DLY", column: "dly", center: true, field: "dly" },
+        { label: "SL", column: "sl", center: true, field: "sl" },
+        { label: "OK", column: "ok", center: true, field: "ok" },
+      ]
+    : [
+        { label: "Time", column: "time", field: "time" },
+        { label: "Registration", column: "registration", abbreviation: "REG." },
+        { label: "Station", column: "station", abbreviation: "STA." },
+        { label: "Defect", column: "defect" },
+        { label: "Remarks", column: "remarks" },
+        { label: "ETA", column: "eta", field: "eta" },
+        { label: "STD", column: "std", field: "std" },
+        { label: "UPD", column: "upd", field: "upd" },
+        { label: "NXS", column: "nxs", center: true, field: "nxs" },
+        { label: "RST", column: "rst", center: true, field: "rst" },
+        { label: "DLY", column: "dly", center: true, field: "dly" },
+        { label: "SL", column: "sl", center: true, field: "sl" },
+        { label: "PLN", column: "pln", center: true, field: "pln" },
+        { label: "OK", column: "ok", center: true, field: "ok" },
+      ];
 
-  // Desktop view with all columns
+  const visibleColumns = columns.filter(
+    (column) => !column.field || isRecordFieldVisible(hidden, column.field)
+  );
+
   return (
     <TableHeader className="bg-slate-800 border-b border-slate-600">
       <TableRow>
-        {renderSortableHeader("Time", "time")}
-        {renderSortableHeader("Registration", "registration", "REG.")}
-        {renderSortableHeader("Station", "station", "STA.")}
-        {renderSortableHeader("Defect", "defect")}
-        {renderSortableHeader("Remarks", "remarks")}
-        {renderSortableHeader("ETA", "eta")}
-        {renderSortableHeader("STD", "std")}
-        {renderSortableHeader("UPD", "upd")}
-        {renderSortableHeader("NXS", "nxs", undefined, true)}
-        {renderSortableHeader("RST", "rst", undefined, true)}
-        {renderSortableHeader("DLY", "dly", undefined, true)}
-        {renderSortableHeader("SL", "sl", undefined, true)}
-        {renderSortableHeader("PLN", "pln", undefined, true)}
-        {renderSortableHeader("OK", "ok", undefined, true)}
+        {visibleColumns.map((column) =>
+          renderSortableHeader(
+            column.label,
+            column.column,
+            column.abbreviation,
+            column.center
+          )
+        )}
         <TableHead
-          className="text-lg uppercase px-0 py-3 text-white font-bold text-center"
+          className={`${
+            isMobile ? "text-xs px-0 py-2" : "text-lg px-0 py-3"
+          } uppercase text-white font-bold text-center`}
           style={{ textAlign: "center" }}
         >
           Actions

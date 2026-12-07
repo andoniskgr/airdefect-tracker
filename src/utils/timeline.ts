@@ -4,6 +4,11 @@ import {
   RecordHistoryEntry,
   TimelineEntry,
 } from "../components/defect-records/DefectRecord.types";
+import {
+  isHiddenRecordField,
+  isRecordFieldVisible,
+  RECORD_FIELD_LABELS,
+} from "./recordFieldVisibility";
 
 export const TIMELINE_NOTE_MAX_LENGTH = 500;
 
@@ -119,7 +124,8 @@ function eventTime(value: string): number {
 
 /** Notes and every stored field change, oldest first. */
 export function buildRecordTimeline(
-  record: Pick<DefectRecord, "timeline" | "history">
+  record: Pick<DefectRecord, "timeline" | "history">,
+  hiddenRecordFields?: unknown
 ): RecordTimelineItem[] {
   const notes: RecordTimelineItem[] = sortTimeline(record.timeline).map(
     (entry) => ({
@@ -134,7 +140,12 @@ export function buildRecordTimeline(
   const changes: RecordTimelineItem[] = (
     Array.isArray(record.history) ? record.history : []
   )
-    .filter((entry) => entry && entry.changedAt)
+    .filter(
+      (entry) =>
+        entry &&
+        entry.changedAt &&
+        !isHiddenRecordField(hiddenRecordFields, entry.field)
+    )
     .map((entry) => ({
       kind: "change" as const,
       id: entry.id,
@@ -162,12 +173,20 @@ export function buildTimelinePrintDocument(options: {
   record: DefectRecord;
   entries: TimelineEntry[];
   printedBy: string;
+  hiddenRecordFields?: unknown;
 }): string {
   const { record, printedBy } = options;
-  const ordered = buildRecordTimeline({
-    timeline: options.entries,
-    history: record.history,
-  });
+  const ordered = buildRecordTimeline(
+    {
+      timeline: options.entries,
+      history: record.history,
+    },
+    options.hiddenRecordFields
+  );
+  const showTime = isRecordFieldVisible(options.hiddenRecordFields, "time");
+  const timingFields = (["eta", "std", "upd"] as const).filter((field) =>
+    isRecordFieldVisible(options.hiddenRecordFields, field)
+  );
   const registration = escapeHtml(record.registration || "Record");
   const entriesHtml =
     ordered.length === 0
@@ -210,11 +229,15 @@ export function buildTimelinePrintDocument(options: {
     <h1>Timeline — ${registration}</h1>
     <p class="sub">Printed by ${escapeHtml(printedBy || "USER")} on ${escapeHtml(format(new Date(), "dd/MM/yyyy HH:mm"))}</p>
     <div class="record">
-      <p><strong>Date / time:</strong> ${escapeHtml(formatWhen(record.date, "dd/MM/yyyy"))} ${escapeHtml(record.time || "")}</p>
+      <p><strong>${showTime ? "Date / time" : "Date"}:</strong> ${escapeHtml(formatWhen(record.date, "dd/MM/yyyy"))}${showTime ? ` ${escapeHtml(record.time || "")}` : ""}</p>
       <p><strong>Station:</strong> ${escapeHtml(record.station || "")}</p>
       <p><strong>Defect:</strong> ${escapeHtml(record.defect || "")}</p>
       <p><strong>Remarks:</strong> ${escapeHtml(record.remarks || "")}</p>
-      <p><strong>ETA / STD / UPD:</strong> ${escapeHtml(record.eta || "—")} / ${escapeHtml(record.std || "—")} / ${escapeHtml(record.upd || "—")}</p>
+      ${
+        timingFields.length > 0
+          ? `<p><strong>${timingFields.map((field) => RECORD_FIELD_LABELS[field]).join(" / ")}:</strong> ${timingFields.map((field) => escapeHtml(record[field] || "—")).join(" / ")}</p>`
+          : ""
+      }
     </div>
     ${entriesHtml}
   </body>

@@ -25,6 +25,10 @@ import { getUserByEmail } from "@/utils/firebaseDB";
 import { useAuth } from "@/context/AuthContext";
 import { printDefectRecords } from "@/utils/printDefectRecords";
 import { isRecordActionVisible } from "@/utils/filterButtonLogic";
+import {
+  isRecordFieldVisible,
+  type HideableRecordField,
+} from "@/utils/recordFieldVisibility";
 
 interface RecordRowProps {
   record: DefectRecord;
@@ -58,6 +62,8 @@ export const RecordRow = ({
     userData?.hiddenRecordActions,
     "print"
   );
+  const showField = (field: HideableRecordField) =>
+    isRecordFieldVisible(userData?.hiddenRecordFields, field);
   const [creatorInfo, setCreatorInfo] = useState<string>("");
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const defectTextareaRef = useRef<HTMLTextAreaElement>(null);
@@ -586,6 +592,7 @@ export const RecordRow = ({
   const handlePrintRecord = async () => {
     const opened = await printDefectRecords([record], {
       title: `Defect Record - ${record.registration || "Record"}`,
+      hiddenRecordFields: userData?.hiddenRecordFields,
       getUserCode: async () => {
         const data = await getUserData();
         return data?.userCode;
@@ -598,7 +605,12 @@ export const RecordRow = ({
 
   const shouldFlashUpd = (record: DefectRecord) => {
     // Check if UPD field is empty or record is marked as OK
-    if (!record.upd || record.upd.trim() === "" || localData.ok) {
+    if (!showField("upd")) return false;
+    if (
+      !record.upd ||
+      record.upd.trim() === "" ||
+      (showField("ok") && localData.ok)
+    ) {
       return false;
     }
 
@@ -622,28 +634,34 @@ export const RecordRow = ({
   };
 
   const getBgColor = () => {
-    if (localData.nxs) return "bg-cyan-200 text-slate-800";
-    if (localData.ok) return "bg-green-200 text-slate-800";
-    if (localData.sl) return "bg-yellow-200 text-slate-800";
+    if (showField("nxs") && localData.nxs) return "bg-cyan-200 text-slate-800";
+    if (showField("ok") && localData.ok) return "bg-green-200 text-slate-800";
+    if (showField("sl") && localData.sl) return "bg-yellow-200 text-slate-800";
     return "bg-white text-slate-800";
   };
 
   const getRowHoverClass = () => {
-    if (localData.nxs) return "hover:bg-cyan-300";
-    if (localData.ok) return "hover:bg-green-300";
-    if (localData.sl) return "hover:bg-yellow-300";
+    if (showField("nxs") && localData.nxs) return "hover:bg-cyan-300";
+    if (showField("ok") && localData.ok) return "hover:bg-green-300";
+    if (showField("sl") && localData.sl) return "hover:bg-yellow-300";
     return "hover:bg-slate-50";
   };
 
   const copyToTeams = () => {
     try {
-      let formattedText = `Time: ${record.time} // REG: ${record.registration} // STA: ${record.station} // DEFECT: ${record.defect}`;
+      const parts = [
+        showField("time") ? `Time: ${record.time}` : "",
+        `REG: ${record.registration}`,
+        `STA: ${record.station}`,
+        `DEFECT: ${record.defect}`,
+      ].filter(Boolean);
+      let formattedText = parts.join(" // ");
 
-      if (record.eta) {
+      if (showField("eta") && record.eta) {
         formattedText += ` // ETA: ${record.eta}`;
       }
 
-      if (record.std) {
+      if (showField("std") && record.std) {
         formattedText += ` // STD: ${record.std}`;
       }
 
@@ -694,6 +712,7 @@ export const RecordRow = ({
         style={{ height: "auto" }}
       >
         {/* Time - 6 characters */}
+        {showField("time") && (
         <TableCell className="py-3" style={{ width: "1.5%" }}>
           <TooltipProvider>
             <Tooltip>
@@ -717,6 +736,7 @@ export const RecordRow = ({
             </Tooltip>
           </TooltipProvider>
         </TableCell>
+        )}
 
         {/* Registration - 6 characters */}
         <TableCell className="py-3" style={{ width: "1.5%" }}>
@@ -804,6 +824,7 @@ export const RecordRow = ({
         </TableCell>
 
         {/* ETA - 6 characters */}
+        {showField("eta") && (
         <TableCell className="px-0 py-3" style={{ width: "1.5%" }}>
           <Input
             value={localData.eta}
@@ -816,8 +837,10 @@ export const RecordRow = ({
             className="text-sm uppercase font-medium h-8 border-0 bg-transparent focus:bg-white focus:border focus:border-blue-300 w-[80px]"
           />
         </TableCell>
+        )}
 
         {/* STD - 6 characters */}
+        {showField("std") && (
         <TableCell className="px-0 py-3" style={{ width: "1.5%" }}>
           <Input
             value={localData.std}
@@ -830,8 +853,10 @@ export const RecordRow = ({
             className="text-sm uppercase font-medium h-8 border-0 bg-transparent focus:bg-white focus:border focus:border-blue-300 w-[80px]"
           />
         </TableCell>
+        )}
 
         {/* UPD - 6 characters */}
+        {showField("upd") && (
         <TableCell
           className={`px-0 py-3 ${shouldFlashUpd(record) ? "flash-upd" : ""}`}
           style={{ width: "1.5%" }}
@@ -847,8 +872,10 @@ export const RecordRow = ({
             className="text-sm uppercase font-medium h-8 border-0 bg-transparent focus:bg-white focus:border focus:border-blue-300 w-[80px]"
           />
         </TableCell>
+        )}
 
         {/* NXS */}
+        {showField("nxs") && (
         <TableCell className="checkbox-column">
           <div className="flex justify-center items-center w-full">
             <Checkbox
@@ -860,8 +887,10 @@ export const RecordRow = ({
             />
           </div>
         </TableCell>
+        )}
 
         {/* RST */}
+        {showField("rst") && (
         <TableCell className="checkbox-column">
           <div className="flex justify-center items-center w-full">
             <Checkbox
@@ -873,8 +902,10 @@ export const RecordRow = ({
             />
           </div>
         </TableCell>
+        )}
 
         {/* DLY */}
+        {showField("dly") && (
         <TableCell className="checkbox-column">
           <div className="flex justify-center items-center w-full">
             <Checkbox
@@ -886,8 +917,10 @@ export const RecordRow = ({
             />
           </div>
         </TableCell>
+        )}
 
         {/* SL */}
+        {showField("sl") && (
         <TableCell className="checkbox-column">
           <div className="flex justify-center items-center w-full">
             <Checkbox
@@ -899,8 +932,10 @@ export const RecordRow = ({
             />
           </div>
         </TableCell>
+        )}
 
         {/* PLN */}
+        {showField("pln") && (
         <TableCell className="checkbox-column">
           <div className="flex justify-center items-center w-full">
             <Checkbox
@@ -912,8 +947,10 @@ export const RecordRow = ({
             />
           </div>
         </TableCell>
+        )}
 
         {/* OK */}
+        {showField("ok") && (
         <TableCell className="checkbox-column">
           <div className="flex justify-center items-center w-full">
             <Checkbox
@@ -925,12 +962,13 @@ export const RecordRow = ({
             />
           </div>
         </TableCell>
+        )}
 
         {/* Actions */}
         <TableCell className="px-0 py-3" style={{ width: "3%" }}>
           <div className="flex space-x-1 items-center">
             {/* Public/Private indicator */}
-            {record.createdBy === currentUserEmail ? (
+            {showField("isPublic") && (record.createdBy === currentUserEmail ? (
               // Clickable for record creator
               <button
                 onClick={() => handleToggleVisibility(record)}
@@ -963,7 +1001,7 @@ export const RecordRow = ({
                   <Lock className="h-4 w-4 text-gray-400" />
                 )}
               </div>
-            )}
+            ))}
             {/* Only show delete button for records created by current user */}
             {record.createdBy === currentUserEmail && (
               <Button

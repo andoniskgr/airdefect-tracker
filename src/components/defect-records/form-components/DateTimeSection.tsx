@@ -9,7 +9,9 @@ import {
 import { TimePicker } from "@/components/ui/time-picker";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/context/AuthContext";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { isRecordFieldVisible } from "@/utils/recordFieldVisibility";
 
 interface DateTimeSectionProps {
   date: string;
@@ -28,9 +30,11 @@ export const DateTimeSection = ({
 }: DateTimeSectionProps) => {
   const [calendarOpen, setCalendarOpen] = useState(false);
   const isMobile = useIsMobile();
+  const { userData } = useAuth();
+  const showTime = isRecordFieldVisible(userData?.hiddenRecordFields, "time");
 
   return (
-    <div className={cn("grid gap-4", isMobile ? "grid-cols-2" : "grid-cols-2")}>
+    <div className={cn("grid gap-4", showTime ? "grid-cols-2" : "grid-cols-1")}>
       <div>
         <label
           className={cn(
@@ -77,25 +81,27 @@ export const DateTimeSection = ({
           </Popover>
         </div>
       </div>
-      <div>
-        <label
-          className={cn(
-            "font-medium mb-2 block uppercase",
-            isMobile ? "text-base" : "text-lg"
+      {showTime && (
+        <div>
+          <label
+            className={cn(
+              "font-medium mb-2 block uppercase",
+              isMobile ? "text-base" : "text-lg"
+            )}
+          >
+            Time *
+          </label>
+          <TimePicker
+            value={time}
+            onChange={onTimeChange}
+            isError={validationErrors?.time}
+            className={isMobile ? "h-12 text-base" : ""}
+          />
+          {validationErrors?.time && (
+            <p className="text-red-500 text-sm mt-1">Time is required</p>
           )}
-        >
-          Time *
-        </label>
-        <TimePicker
-          value={time}
-          onChange={onTimeChange}
-          isError={validationErrors?.time}
-          className={isMobile ? "h-12 text-base" : ""}
-        />
-        {validationErrors?.time && (
-          <p className="text-red-500 text-sm mt-1">Time is required</p>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 };

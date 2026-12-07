@@ -23,6 +23,7 @@ import { doc, setDoc, onSnapshot } from "firebase/firestore";
 import { emailService } from "../utils/emailService";
 import { endAppSession } from "../utils/appStorage";
 import { reclaimOrphanedAuthUser } from "../utils/adminAuth";
+import type { HideableRecordField } from "../utils/recordFieldVisibility";
 
 type UserData = {
   id: string;
@@ -42,6 +43,8 @@ type UserData = {
   allowedFilterButtonIds?: string[] | null;
   /** Absent means Excel and Print are both shown. */
   hiddenRecordActions?: ("excel" | "print")[];
+  /** Absent means every checkbox and time field is shown. */
+  hiddenRecordFields?: HideableRecordField[];
 };
 
 type AuthContextType = {

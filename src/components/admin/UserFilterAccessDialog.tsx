@@ -23,6 +23,14 @@ import {
   filterButtonErrorMessage,
   saveUserFilterAccess,
 } from "@/utils/filterButtons";
+import {
+  HIDEABLE_RECORD_FIELDS,
+  RECORD_CHECKBOX_FIELDS,
+  RECORD_FIELD_LABELS,
+  RECORD_TIME_FIELDS,
+  isRecordFieldVisible,
+  type HideableRecordField,
+} from "@/utils/recordFieldVisibility";
 
 export interface FilterAccessUser {
   id: string;
@@ -30,6 +38,7 @@ export interface FilterAccessUser {
   userCode: string;
   allowedFilterButtonIds?: string[] | null;
   hiddenRecordActions?: RecordActionButton[];
+  hiddenRecordFields?: HideableRecordField[];
 }
 
 interface UserFilterAccessDialogProps {
@@ -40,7 +49,8 @@ interface UserFilterAccessDialogProps {
   onSaved: (
     userId: string,
     allowedIds: string[] | null,
-    hiddenRecordActions: RecordActionButton[]
+    hiddenRecordActions: RecordActionButton[],
+    hiddenRecordFields: HideableRecordField[]
   ) => void;
 }
 
@@ -55,6 +65,9 @@ export function UserFilterAccessDialog({
   const [selected, setSelected] = useState<string[]>([]);
   const [showExcel, setShowExcel] = useState(true);
   const [showPrint, setShowPrint] = useState(true);
+  const [shownFields, setShownFields] = useState<HideableRecordField[]>([
+    ...HIDEABLE_RECORD_FIELDS,
+  ]);
   const [saving, setSaving] = useState(false);
   const [seededFor, setSeededFor] = useState<string | null>(null);
 
@@ -75,6 +88,11 @@ export function UserFilterAccessDialog({
     );
     setShowExcel(isRecordActionVisible(user.hiddenRecordActions, "excel"));
     setShowPrint(isRecordActionVisible(user.hiddenRecordActions, "print"));
+    setShownFields(
+      HIDEABLE_RECORD_FIELDS.filter((field) =>
+        isRecordFieldVisible(user.hiddenRecordFields, field)
+      )
+    );
     setSeededFor(user.id);
   }, [open, user, buttons, seededFor]);
 
@@ -82,6 +100,24 @@ export function UserFilterAccessDialog({
     setSelected((current) =>
       checked ? [...current, id] : current.filter((item) => item !== id)
     );
+  };
+
+  const toggleField = (field: HideableRecordField, checked: boolean) => {
+    setShownFields((current) =>
+      checked
+        ? [...current, field]
+        : current.filter((item) => item !== field)
+    );
+  };
+
+  const setFieldsShown = (
+    fields: readonly HideableRecordField[],
+    shown: boolean
+  ) => {
+    setShownFields((current) => {
+      const rest = current.filter((field) => !fields.includes(field));
+      return shown ? [...rest, ...fields] : rest;
+    });
   };
 
   const setGroupSelected = (group: FilterButtonGroup, checked: boolean) => {
@@ -103,12 +139,20 @@ export function UserFilterAccessDialog({
       ...(showExcel ? [] : ["excel" as const]),
       ...(showPrint ? [] : ["print" as const]),
     ];
+    const hiddenRecordFields = HIDEABLE_RECORD_FIELDS.filter(
+      (field) => !shownFields.includes(field)
+    );
 
     try {
       setSaving(true);
-      await saveUserFilterAccess(user.id, allowedIds, hiddenRecordActions);
-      onSaved(user.id, allowedIds, hiddenRecordActions);
-      toast.success(`Saved button access for ${user.userCode}`);
+      await saveUserFilterAccess(
+        user.id,
+        allowedIds,
+        hiddenRecordActions,
+        hiddenRecordFields
+      );
+      onSaved(user.id, allowedIds, hiddenRecordActions, hiddenRecordFields);
+      toast.success(`Saved access for ${user.userCode}`);
       onOpenChange(false);
     } catch (error) {
       toast.error(filterButtonErrorMessage(error, "save this user's filters"));
@@ -186,13 +230,76 @@ export function UserFilterAccessDialog({
     );
   };
 
+  const renderFieldGroup = (
+    title: string,
+    fields: readonly HideableRecordField[],
+    description: string
+  ) => {
+    const selectedCount = fields.filter((field) =>
+      shownFields.includes(field)
+    ).length;
+
+    return (
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-slate-800">{title}</h3>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setFieldsShown(fields, true)}
+              disabled={selectedCount === fields.length}
+            >
+              Show all
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setFieldsShown(fields, false)}
+              disabled={selectedCount === 0}
+            >
+              Hide all
+            </Button>
+          </div>
+        </div>
+        <p className="text-xs text-slate-500">{description}</p>
+        <div className="grid grid-cols-2 gap-2">
+          {fields.map((field) => {
+            const checkboxId = `field-access-${field}`;
+            return (
+              <label
+                key={field}
+                htmlFor={checkboxId}
+                className="flex items-center gap-3 rounded-md border border-slate-200 px-3 py-2"
+              >
+                <Checkbox
+                  id={checkboxId}
+                  checked={shownFields.includes(field)}
+                  onCheckedChange={(checked) =>
+                    toggleField(field, checked === true)
+                  }
+                />
+                <span className="text-sm font-medium text-slate-900">
+                  {RECORD_FIELD_LABELS[field]}
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Buttons for {user?.userCode}</DialogTitle>
+          <DialogTitle>Access for {user?.userCode}</DialogTitle>
           <DialogDescription>
-            Choose the filter buttons, Excel, and Print this user sees.
+            Choose the filter buttons, Excel, Print, checkboxes, and time
+            fields this user sees.
             {user?.email ? ` ${user.email}` : ""}
           </DialogDescription>
         </DialogHeader>
@@ -262,6 +369,28 @@ export function UserFilterAccessDialog({
               />
               <span className="text-sm font-medium text-slate-900">Print</span>
             </label>
+          </div>
+          <div className="space-y-4">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-800">
+                Checkboxes and time fields
+              </h3>
+              <p className="text-xs text-slate-500 mt-1">
+                Uncheck a field to hide it from this user on Defect Records,
+                Archive, the edit form, print, and Excel. Hidden values stay
+                on the record. This user cannot see or change them.
+              </p>
+            </div>
+            {renderFieldGroup(
+              "Time fields",
+              RECORD_TIME_FIELDS,
+              "Time, ETA, STD, and UPD."
+            )}
+            {renderFieldGroup(
+              "Checkboxes",
+              RECORD_CHECKBOX_FIELDS,
+              "NXS, RST, DLY, PLN, SL, OK, and Public. Hiding Public also hides the lock icon on each row."
+            )}
           </div>
         </div>
         <DialogFooter>

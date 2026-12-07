@@ -5,8 +5,15 @@ import {
   recordPassesFilters,
   type FilterButtonConfig,
 } from "../../utils/filterButtonLogic";
+import {
+  effectiveSortKey,
+  isHiddenRecordField,
+} from "../../utils/recordFieldVisibility";
 
-export const useFilterAndSort = (buttons: FilterButtonConfig[]) => {
+export const useFilterAndSort = (
+  buttons: FilterButtonConfig[],
+  hiddenRecordFields?: unknown
+) => {
   const statusButtons = buttons.filter((button) => button.group === "status");
   const visibilityButtons = buttons.filter(
     (button) => button.group === "visibility"
@@ -54,10 +61,12 @@ export const useFilterAndSort = (buttons: FilterButtonConfig[]) => {
           record.station,
           record.defect,
           record.remarks,
-          record.eta,
-          record.std,
-          record.upd,
-          record.time,
+          ...(isHiddenRecordField(hiddenRecordFields, "eta") ? [] : [record.eta]),
+          ...(isHiddenRecordField(hiddenRecordFields, "std") ? [] : [record.std]),
+          ...(isHiddenRecordField(hiddenRecordFields, "upd") ? [] : [record.upd]),
+          ...(isHiddenRecordField(hiddenRecordFields, "time")
+            ? []
+            : [record.time]),
         ];
 
         return searchableFields.some(
@@ -75,10 +84,11 @@ export const useFilterAndSort = (buttons: FilterButtonConfig[]) => {
       recordPassesFilters(record, statusButton, visibilityButton)
     );
 
-    if (sortConfig.key) {
+    const sortKey = effectiveSortKey(sortConfig.key, hiddenRecordFields);
+    if (sortKey) {
       records.sort((a, b) => {
-        let aValue = a[sortConfig.key as keyof DefectRecord];
-        let bValue = b[sortConfig.key as keyof DefectRecord];
+        let aValue = a[sortKey as keyof DefectRecord];
+        let bValue = b[sortKey as keyof DefectRecord];
 
         if (typeof aValue === "boolean" && typeof bValue === "boolean") {
           return sortConfig.direction === "asc"

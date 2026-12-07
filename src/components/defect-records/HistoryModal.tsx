@@ -12,6 +12,8 @@ import { Button } from "@/components/ui/button";
 import { DefectRecord, RecordHistoryEntry } from "./DefectRecord.types";
 import { format } from "date-fns";
 import { Clock, User, Edit, Trash2, Plus, Printer } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import { isHiddenRecordField } from "@/utils/recordFieldVisibility";
 
 interface HistoryModalProps {
   isOpen: boolean;
@@ -24,20 +26,26 @@ export const HistoryModal = ({
   onOpenChange,
   record,
 }: HistoryModalProps) => {
+  const { userData } = useAuth();
   const [history, setHistory] = useState<RecordHistoryEntry[]>([]);
 
   useEffect(() => {
     if (record?.history) {
-      // Sort history by most recent first
-      const sortedHistory = [...record.history].sort(
-        (a, b) =>
-          new Date(b.changedAt).getTime() - new Date(a.changedAt).getTime()
-      );
+      // Sort history by most recent first, omitting fields this user cannot see.
+      const sortedHistory = record.history
+        .filter(
+          (entry) =>
+            !isHiddenRecordField(userData?.hiddenRecordFields, entry.field)
+        )
+        .sort(
+          (a, b) =>
+            new Date(b.changedAt).getTime() - new Date(a.changedAt).getTime()
+        );
       setHistory(sortedHistory);
     } else {
       setHistory([]);
     }
-  }, [record]);
+  }, [record, userData?.hiddenRecordFields]);
 
   const getChangeIcon = (changeType: string) => {
     switch (changeType) {

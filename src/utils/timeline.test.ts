@@ -153,6 +153,48 @@ test("timeline includes each record change with what changed and who", () => {
   );
 });
 
+test("hidden checkboxes and time fields stay out of the timeline", () => {
+  const history: RecordHistoryEntry[] = [
+    {
+      id: "h-ok",
+      recordId: "rec-1",
+      field: "ok",
+      oldValue: false,
+      newValue: true,
+      changedBy: "WXYZ",
+      changedAt: "2026-12-07T11:00:00.000Z",
+      changeType: "update",
+    },
+    {
+      id: "h-remarks",
+      recordId: "rec-1",
+      field: "remarks",
+      oldValue: "MONITOR",
+      newValue: "CLEARED",
+      changedBy: "ABCD",
+      changedAt: "2026-12-07T15:00:00.000Z",
+      changeType: "update",
+    },
+  ];
+  const withHistory: DefectRecord = { ...record, history };
+  const items = buildRecordTimeline(withHistory, ["ok", "eta", "std", "upd", "time"]);
+  assert.deepEqual(
+    items.map((item) => item.id),
+    ["h-remarks"]
+  );
+
+  const html = buildTimelinePrintDocument({
+    record: withHistory,
+    printedBy: "ABCD",
+    entries: [],
+    hiddenRecordFields: ["ok", "eta", "std", "upd", "time"],
+  });
+  assert.equal(html.includes("Changed OK"), false);
+  assert.equal(html.includes("ETA"), false);
+  assert.match(html, /<strong>Date:<\/strong>/);
+  assert.match(html, /Changed Remarks from MONITOR to CLEARED/);
+});
+
 test("datetime-local values round-trip through an ISO timestamp", () => {
   const iso = parseTimelineDate("2026-12-07T14:30");
   assert.ok(iso);

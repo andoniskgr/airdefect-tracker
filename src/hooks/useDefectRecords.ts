@@ -144,7 +144,7 @@ export const useDefectRecords = (
     sortConfig, 
     handleSort, 
     getFilteredRecords 
-  } = useFilterAndSort(visibleFilterButtons);
+  } = useFilterAndSort(visibleFilterButtons, userData?.hiddenRecordFields);
 
   // Filter out records from archived dates
   const getFilteredAndNonArchivedRecords = () => {
