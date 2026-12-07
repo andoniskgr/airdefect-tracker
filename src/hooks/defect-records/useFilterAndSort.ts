@@ -1,30 +1,54 @@
-
 import { useState } from "react";
-import { DefectRecord, FilterType, VisibilityFilterType } from "../../components/defect-records/DefectRecord.types";
+import { DefectRecord } from "../../components/defect-records/DefectRecord.types";
+import {
+  pickActiveButtonId,
+  recordPassesFilters,
+  type FilterButtonConfig,
+} from "../../utils/filterButtonLogic";
 
-export const useFilterAndSort = () => {
-  const [filter, setFilter] = useState<FilterType>('all');
-  const [visibilityFilter, setVisibilityFilter] = useState<VisibilityFilterType>('both');
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [sortConfig, setSortConfig] = useState<{ key: string, direction: 'asc' | 'desc' }>({
-    key: 'time',
-    direction: 'desc'
+export const useFilterAndSort = (buttons: FilterButtonConfig[]) => {
+  const statusButtons = buttons.filter((button) => button.group === "status");
+  const visibilityButtons = buttons.filter(
+    (button) => button.group === "visibility"
+  );
+  const [filter, setFilter] = useState<string | null>(null);
+  const [visibilityFilter, setVisibilityFilter] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [sortConfig, setSortConfig] = useState<{
+    key: string;
+    direction: "asc" | "desc";
+  }>({
+    key: "time",
+    direction: "desc",
   });
 
+  const resolvedFilter = pickActiveButtonId(filter, statusButtons, "all");
+  const resolvedVisibility = pickActiveButtonId(
+    visibilityFilter,
+    visibilityButtons,
+    "vis-both"
+  );
+  if (resolvedFilter !== filter) setFilter(resolvedFilter);
+  if (resolvedVisibility !== visibilityFilter) {
+    setVisibilityFilter(resolvedVisibility);
+  }
+
   const handleSort = (column: string) => {
-    setSortConfig(prevConfig => ({
+    setSortConfig((prevConfig) => ({
       key: column,
-      direction: prevConfig.key === column && prevConfig.direction === 'asc' ? 'desc' : 'asc'
+      direction:
+        prevConfig.key === column && prevConfig.direction === "asc"
+          ? "desc"
+          : "asc",
     }));
   };
 
   const getFilteredRecords = (defectRecords: DefectRecord[]) => {
     let records = [...defectRecords];
-    
-    // Apply search filter first
+
     if (searchQuery.trim()) {
       const query = searchQuery.toLowerCase().trim();
-      records = records.filter(record => {
+      records = records.filter((record) => {
         const searchableFields = [
           record.registration,
           record.station,
@@ -33,78 +57,61 @@ export const useFilterAndSort = () => {
           record.eta,
           record.std,
           record.upd,
-          record.time
+          record.time,
         ];
-        
-        return searchableFields.some(field => 
-          field && field.toString().toLowerCase().includes(query)
+
+        return searchableFields.some(
+          (field) => field && field.toString().toLowerCase().includes(query)
         );
       });
     }
-    
-    // Apply filters based on the selected filter type
-    if (filter === 'sl') {
-      // For "PENDING" filter: show records with SL = true OR both SL and OK are false
-      records = records.filter(record => 
-        (record.sl === true && record.ok === false) || 
-        (record.sl === false && record.ok === false)
-      );
-    } else if (filter === 'ok') {
-      records = records.filter(record => record.ok === true);
-    } else if (filter === 'pln') {
-      records = records.filter(record => record.pln === true);
-    } else if (filter === 'nxs') {
-      records = records.filter((record) => record.nxs === true);
-    }
-    
-    // Apply visibility filter
-    if (visibilityFilter === 'public') {
-      records = records.filter(record => record.isPublic === true);
-    } else if (visibilityFilter === 'private') {
-      records = records.filter(record => record.isPublic === false);
-    }
-    // If visibilityFilter === 'both', no additional filtering needed
-    
-    // Sort the records based on the current sort configuration
+
+    const statusButton =
+      statusButtons.find((button) => button.id === resolvedFilter) ?? null;
+    const visibilityButton =
+      visibilityButtons.find((button) => button.id === resolvedVisibility) ??
+      null;
+    records = records.filter((record) =>
+      recordPassesFilters(record, statusButton, visibilityButton)
+    );
+
     if (sortConfig.key) {
       records.sort((a, b) => {
-        // Handle specific fields or default to string comparison
         let aValue = a[sortConfig.key as keyof DefectRecord];
         let bValue = b[sortConfig.key as keyof DefectRecord];
-        
-        // Handle boolean values
-        if (typeof aValue === 'boolean' && typeof bValue === 'boolean') {
-          return sortConfig.direction === 'asc' 
+
+        if (typeof aValue === "boolean" && typeof bValue === "boolean") {
+          return sortConfig.direction === "asc"
             ? Number(aValue) - Number(bValue)
             : Number(bValue) - Number(aValue);
         }
-        
-        // Handle string or other values
-        if (aValue === null || aValue === undefined) aValue = '';
-        if (bValue === null || bValue === undefined) bValue = '';
-        
-        // Convert to strings for comparison
+
+        if (aValue === null || aValue === undefined) aValue = "";
+        if (bValue === null || bValue === undefined) bValue = "";
+
         const aString = String(aValue);
         const bString = String(bValue);
-        
-        return sortConfig.direction === 'asc'
+
+        return sortConfig.direction === "asc"
           ? aString.localeCompare(bString)
           : bString.localeCompare(aString);
       });
     }
-    
+
     return records;
   };
 
   return {
-    filter,
+    filter: resolvedFilter,
     setFilter,
-    visibilityFilter,
+    visibilityFilter: resolvedVisibility,
     setVisibilityFilter,
+    statusButtons,
+    visibilityButtons,
     searchQuery,
     setSearchQuery,
     sortConfig,
     handleSort,
-    getFilteredRecords
+    getFilteredRecords,
   };
 };

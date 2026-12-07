@@ -26,10 +26,13 @@ const Index = () => {
 
   const {
     loading,
+    filtersReady,
     filter,
     setFilter,
     visibilityFilter,
     setVisibilityFilter,
+    statusButtons,
+    visibilityButtons,
     searchQuery,
     setSearchQuery,
     sortConfig,
@@ -78,6 +81,8 @@ const Index = () => {
           </div>
 
           <FilterButtons
+            statusButtons={statusButtons}
+            visibilityButtons={visibilityButtons}
             filter={filter}
             setFilter={setFilter}
             visibilityFilter={visibilityFilter}
@@ -90,7 +95,7 @@ const Index = () => {
           />
         </div>
 
-        {loading ? (
+        {loading || !filtersReady ? (
           <div className="flex justify-center items-center h-40">
             <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-white"></div>
           </div>

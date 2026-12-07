@@ -1,10 +1,12 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { format } from "date-fns";
 import { toast } from "sonner";
+import { useAuth } from "../context/AuthContext";
+import { useFilterButtons } from "./useFilterButtons";
 import { useFilterAndSort } from "./defect-records/useFilterAndSort";
 import { useRecordOperations } from "./defect-records/useRecordOperations";
 import { useFetchRecords } from "./defect-records/useFetchRecords";
-import { FilterType } from "../components/defect-records/DefectRecord.types";
+import { buttonsForUser } from "../utils/filterButtonLogic";
 
 const getArchivePromptKey = (userEmail: string) =>
   `archivePastDatesPrompted_${userEmail}`;
@@ -21,6 +23,12 @@ export const useDefectRecords = (
   options?: { promptArchivePastDates?: boolean }
 ) => {
   const promptArchivePastDates = options?.promptArchivePastDates ?? false;
+  const { userData } = useAuth();
+  const { buttons: filterCatalog, ready: filtersReady } = useFilterButtons();
+  const visibleFilterButtons = useMemo(
+    () => buttonsForUser(filterCatalog, userData?.allowedFilterButtonIds),
+    [filterCatalog, userData?.allowedFilterButtonIds]
+  );
   const { defectRecords, loading } = useFetchRecords(userEmail);
   const [archivedDates, setArchivedDates] = useState<string[]>([]);
   const [archivePastDatesDialogOpen, setArchivePastDatesDialogOpen] = useState(false);
@@ -129,12 +137,14 @@ export const useDefectRecords = (
     setFilter, 
     visibilityFilter,
     setVisibilityFilter,
+    statusButtons,
+    visibilityButtons,
     searchQuery,
     setSearchQuery,
     sortConfig, 
     handleSort, 
     getFilteredRecords 
-  } = useFilterAndSort();
+  } = useFilterAndSort(visibleFilterButtons);
 
   // Filter out records from archived dates
   const getFilteredAndNonArchivedRecords = () => {
@@ -180,6 +190,9 @@ export const useDefectRecords = (
     setFilter,
     visibilityFilter,
     setVisibilityFilter,
+    statusButtons,
+    visibilityButtons,
+    filtersReady,
     searchQuery,
     setSearchQuery,
     sortConfig,

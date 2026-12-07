@@ -1,10 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { FileSpreadsheet, Plus, Filter, Printer } from "lucide-react";
-import {
-  FilterType,
-  DefectRecord,
-  VisibilityFilterType,
-} from "./DefectRecord.types";
+import { DefectRecord } from "./DefectRecord.types";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useState } from "react";
 import { useAuth } from "@/context/AuthContext";
@@ -19,12 +15,18 @@ import {
   DrawerClose,
 } from "@/components/ui/drawer";
 import { SearchInput } from "./SearchInput";
+import {
+  describeFilterButton,
+  type FilterButtonConfig,
+} from "@/utils/filterButtonLogic";
 
 interface FilterButtonsProps {
-  filter: FilterType;
-  setFilter: (filter: FilterType) => void;
-  visibilityFilter: VisibilityFilterType;
-  setVisibilityFilter: (visibilityFilter: VisibilityFilterType) => void;
+  statusButtons: FilterButtonConfig[];
+  visibilityButtons: FilterButtonConfig[];
+  filter: string | null;
+  setFilter: (filter: string) => void;
+  visibilityFilter: string | null;
+  setVisibilityFilter: (visibilityFilter: string) => void;
   searchQuery: string;
   setSearchQuery: (query: string) => void;
   exportToExcel: () => void;
@@ -32,7 +34,16 @@ interface FilterButtonsProps {
   records: DefectRecord[];
 }
 
+const buttonClass = (active: boolean, extra = "") =>
+  `uppercase font-semibold ${extra} ${
+    active
+      ? "bg-slate-700 text-white"
+      : "bg-white text-slate-800 border-slate-300 hover:bg-slate-100"
+  }`;
+
 export const FilterButtons = ({
+  statusButtons,
+  visibilityButtons,
   filter,
   setFilter,
   visibilityFilter,
@@ -56,7 +67,27 @@ export const FilterButtons = ({
     });
   };
 
-  // Mobile filter buttons in drawer
+  const renderChoice = (
+    button: FilterButtonConfig,
+    selected: boolean,
+    onSelect: () => void,
+    className: string,
+    size?: "sm" | "default"
+  ) => (
+    <Button
+      key={button.id}
+      onClick={onSelect}
+      size={size}
+      variant={selected ? "default" : "outline"}
+      title={describeFilterButton(button)}
+      aria-pressed={selected}
+      data-filter-id={button.id}
+      className={buttonClass(selected, className)}
+    >
+      {button.label}
+    </Button>
+  );
+
   const renderMobileFilters = () => (
     <>
       <div className="mb-4 p-2 bg-slate-100 rounded-md shadow-md">
@@ -98,127 +129,38 @@ export const FilterButtons = ({
             </DrawerDescription>
           </DrawerHeader>
           <div className="grid gap-3 p-4">
-            <Button
-              onClick={() => {
-                setFilter("all");
-                setFiltersOpen(false);
-              }}
-              variant={filter === "all" ? "default" : "outline"}
-              className={`text-sm uppercase font-semibold w-full ${
-                filter === "all"
-                  ? "bg-slate-700 text-white"
-                  : "bg-white text-slate-800 border-slate-300"
-              }`}
-            >
-              All Records
-            </Button>
-            <Button
-              onClick={() => {
-                setFilter("sl");
-                setFiltersOpen(false);
-              }}
-              variant={filter === "sl" ? "default" : "outline"}
-              className={`text-sm uppercase font-semibold w-full ${
-                filter === "sl"
-                  ? "bg-slate-700 text-white"
-                  : "bg-white text-slate-800 border-slate-300"
-              }`}
-            >
-              Pending Only
-            </Button>
-            <Button
-              onClick={() => {
-                setFilter("ok");
-                setFiltersOpen(false);
-              }}
-              variant={filter === "ok" ? "default" : "outline"}
-              className={`text-sm uppercase font-semibold w-full ${
-                filter === "ok"
-                  ? "bg-slate-700 text-white"
-                  : "bg-white text-slate-800 border-slate-300"
-              }`}
-            >
-              SOLVED
-            </Button>
-            <Button
-              onClick={() => {
-                setFilter("pln");
-                setFiltersOpen(false);
-              }}
-              variant={filter === "pln" ? "default" : "outline"}
-              className={`text-sm uppercase font-semibold w-full ${
-                filter === "pln"
-                  ? "bg-slate-700 text-white"
-                  : "bg-white text-slate-800 border-slate-300"
-              }`}
-            >
-              PLN
-            </Button>
-            <Button
-              onClick={() => {
-                setFilter("nxs");
-                setFiltersOpen(false);
-              }}
-              variant={filter === "nxs" ? "default" : "outline"}
-              title="Rows with NXS checked"
-              className={`text-sm uppercase font-semibold w-full ${
-                filter === "nxs"
-                  ? "bg-slate-700 text-white"
-                  : "bg-white text-slate-800 border-slate-300"
-              }`}
-            >
-              NXS
-            </Button>
+            {statusButtons.map((button) =>
+              renderChoice(
+                button,
+                filter === button.id,
+                () => {
+                  setFilter(button.id);
+                  setFiltersOpen(false);
+                },
+                "text-sm w-full"
+              )
+            )}
           </div>
-          <div className="border-t pt-4">
-            <h3 className="text-sm font-semibold mb-3 text-slate-700">
-              Visibility
-            </h3>
-            <div className="grid gap-2">
-              <Button
-                onClick={() => {
-                  setVisibilityFilter("both");
-                  setFiltersOpen(false);
-                }}
-                variant={visibilityFilter === "both" ? "default" : "outline"}
-                className={`text-sm uppercase font-semibold w-full ${
-                  visibilityFilter === "both"
-                    ? "bg-slate-700 text-white"
-                    : "bg-white text-slate-800 border-slate-300"
-                }`}
-              >
-                BOTH
-              </Button>
-              <Button
-                onClick={() => {
-                  setVisibilityFilter("public");
-                  setFiltersOpen(false);
-                }}
-                variant={visibilityFilter === "public" ? "default" : "outline"}
-                className={`text-sm uppercase font-semibold w-full ${
-                  visibilityFilter === "public"
-                    ? "bg-slate-700 text-white"
-                    : "bg-white text-slate-800 border-slate-300"
-                }`}
-              >
-                PUBLIC
-              </Button>
-              <Button
-                onClick={() => {
-                  setVisibilityFilter("private");
-                  setFiltersOpen(false);
-                }}
-                variant={visibilityFilter === "private" ? "default" : "outline"}
-                className={`text-sm uppercase font-semibold w-full ${
-                  visibilityFilter === "private"
-                    ? "bg-slate-700 text-white"
-                    : "bg-white text-slate-800 border-slate-300"
-                }`}
-              >
-                PRIVATE
-              </Button>
+          {visibilityButtons.length > 0 && (
+            <div className="border-t px-4 pt-4">
+              <h3 className="text-sm font-semibold mb-3 text-slate-700">
+                Visibility
+              </h3>
+              <div className="grid gap-2">
+                {visibilityButtons.map((button) =>
+                  renderChoice(
+                    button,
+                    visibilityFilter === button.id,
+                    () => {
+                      setVisibilityFilter(button.id);
+                      setFiltersOpen(false);
+                    },
+                    "text-sm w-full"
+                  )
+                )}
+              </div>
             </div>
-          </div>
+          )}
           <DrawerFooter>
             <DrawerClose asChild>
               <Button variant="outline">Close</Button>
@@ -229,7 +171,6 @@ export const FilterButtons = ({
     </>
   );
 
-  // Desktop filter buttons - the original layout
   const renderDesktopFilters = () => (
     <div className="mb-4 p-2 bg-slate-100 rounded-md shadow-md">
       <div className="mb-3">
@@ -240,103 +181,30 @@ export const FilterButtons = ({
           className="max-w-md"
         />
       </div>
-      <div className="flex justify-between items-center">
-        <div className="flex gap-2 items-center">
-          <Button
-            onClick={() => setFilter("all")}
-            variant={filter === "all" ? "default" : "outline"}
-            className={`text-sm uppercase font-semibold ${
-              filter === "all"
-                ? "bg-slate-700 text-white"
-                : "bg-white text-slate-800 border-slate-300 hover:bg-slate-100"
-            }`}
-          >
-            All
-          </Button>
-          <Button
-            onClick={() => setFilter("sl")}
-            variant={filter === "sl" ? "default" : "outline"}
-            className={`text-sm uppercase font-semibold ${
-              filter === "sl"
-                ? "bg-slate-700 text-white"
-                : "bg-white text-slate-800 border-slate-300 hover:bg-slate-100"
-            }`}
-          >
-            PENDING
-          </Button>
-          <Button
-            onClick={() => setFilter("ok")}
-            variant={filter === "ok" ? "default" : "outline"}
-            className={`text-sm uppercase font-semibold ${
-              filter === "ok"
-                ? "bg-slate-700 text-white"
-                : "bg-white text-slate-800 border-slate-300 hover:bg-slate-100"
-            }`}
-          >
-            SOLVED
-          </Button>
-          <Button
-            onClick={() => setFilter("pln")}
-            variant={filter === "pln" ? "default" : "outline"}
-            className={`text-sm uppercase font-semibold ${
-              filter === "pln"
-                ? "bg-slate-700 text-white"
-                : "bg-white text-slate-800 border-slate-300 hover:bg-slate-100"
-            }`}
-          >
-            PLN
-          </Button>
-          <Button
-            onClick={() => setFilter("nxs")}
-            variant={filter === "nxs" ? "default" : "outline"}
-            title="Rows with NXS checked"
-            className={`text-sm uppercase font-semibold ${
-              filter === "nxs"
-                ? "bg-slate-700 text-white"
-                : "bg-white text-slate-800 border-slate-300 hover:bg-slate-100"
-            }`}
-          >
-            NXS
-          </Button>
-          <div className="border-l border-slate-300 pl-3 ml-3">
-            <span className="text-xs text-slate-600 mr-2">Visibility:</span>
-            <Button
-              onClick={() => setVisibilityFilter("both")}
-              variant={visibilityFilter === "both" ? "default" : "outline"}
-              size="sm"
-              className={`text-xs uppercase font-semibold ${
-                visibilityFilter === "both"
-                  ? "bg-slate-700 text-white"
-                  : "bg-white text-slate-800 border-slate-300 hover:bg-slate-100"
-              }`}
-            >
-              BOTH
-            </Button>
-            <Button
-              onClick={() => setVisibilityFilter("public")}
-              variant={visibilityFilter === "public" ? "default" : "outline"}
-              size="sm"
-              className={`text-xs uppercase font-semibold ml-1 ${
-                visibilityFilter === "public"
-                  ? "bg-slate-700 text-white"
-                  : "bg-white text-slate-800 border-slate-300 hover:bg-slate-100"
-              }`}
-            >
-              PUBLIC
-            </Button>
-            <Button
-              onClick={() => setVisibilityFilter("private")}
-              variant={visibilityFilter === "private" ? "default" : "outline"}
-              size="sm"
-              className={`text-xs uppercase font-semibold ml-1 ${
-                visibilityFilter === "private"
-                  ? "bg-slate-700 text-white"
-                  : "bg-white text-slate-800 border-slate-300 hover:bg-slate-100"
-              }`}
-            >
-              PRIVATE
-            </Button>
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-2 items-center">
+          {statusButtons.map((button) =>
+            renderChoice(
+              button,
+              filter === button.id,
+              () => setFilter(button.id),
+              "text-sm"
+            )
+          )}
+          {visibilityButtons.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1 border-l border-slate-300 pl-3 ml-1">
+              <span className="text-xs text-slate-600 mr-1">Visibility:</span>
+              {visibilityButtons.map((button) =>
+                renderChoice(
+                  button,
+                  visibilityFilter === button.id,
+                  () => setVisibilityFilter(button.id),
+                  "text-xs",
+                  "sm"
+                )
+              )}
+            </div>
+          )}
           <Button
             onClick={exportToExcel}
             variant="outline"

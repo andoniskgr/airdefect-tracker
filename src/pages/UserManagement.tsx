@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useFilterButtons } from "@/hooks/useFilterButtons";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -48,6 +50,7 @@ import {
   Trash2,
   Shield,
   ShieldOff,
+  SlidersHorizontal,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -73,6 +76,10 @@ import {
   enableUserFallback,
   updateUserRoleFallback,
 } from "../utils/adminAuthFallback";
+import {
+  UserFilterAccessDialog,
+  type FilterAccessUser,
+} from "@/components/admin/UserFilterAccessDialog";
 
 interface User {
   id: string;
@@ -88,6 +95,7 @@ interface User {
   disabledBy?: string | null;
   roleChangedAt?: any;
   roleChangedBy?: string | null;
+  allowedFilterButtonIds?: string[] | null;
 }
 
 const UserManagement = () => {
@@ -104,6 +112,8 @@ const UserManagement = () => {
   const [rejectionReason, setRejectionReason] = useState("");
   const [disableReason, setDisableReason] = useState("");
   const [newRole, setNewRole] = useState<"user" | "admin">("user");
+  const [isFilterAccessOpen, setIsFilterAccessOpen] = useState(false);
+  const { buttons: filterButtons } = useFilterButtons();
 
   // Check if current user is admin
   const isAdmin = userData?.role === "admin";
@@ -457,15 +467,27 @@ const UserManagement = () => {
   return (
     <div className="min-h-screen bg-slate-700 text-white p-4">
       <div className="container mx-auto">
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center justify-between mb-6 gap-3">
           <h1 className="text-3xl font-bold">User Management</h1>
-          <Button
-            onClick={fetchUsers}
-            variant="outline"
-            className="text-slate-700 border-white bg-white hover:bg-slate-100 hover:text-slate-800"
-          >
-            Refresh
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              asChild
+              variant="outline"
+              className="text-slate-700 border-white bg-white hover:bg-slate-100 hover:text-slate-800"
+            >
+              <Link to="/filter-buttons">
+                <SlidersHorizontal className="w-4 h-4 mr-2" />
+                Filter buttons
+              </Link>
+            </Button>
+            <Button
+              onClick={fetchUsers}
+              variant="outline"
+              className="text-slate-700 border-white bg-white hover:bg-slate-100 hover:text-slate-800"
+            >
+              Refresh
+            </Button>
+          </div>
         </div>
 
         {/* Statistics Cards */}
@@ -566,13 +588,37 @@ const UserManagement = () => {
                         <TableCell>
                           {getStatusBadge(user.status, user.disabled)}
                         </TableCell>
-                        <TableCell>{getRoleBadge(user.role)}</TableCell>
+                        <TableCell>
+                          <div className="flex flex-col items-start gap-1">
+                            {getRoleBadge(user.role)}
+                            {Array.isArray(user.allowedFilterButtonIds) && (
+                              <Badge
+                                variant="outline"
+                                className="border-amber-300 text-amber-800"
+                              >
+                                Custom filters
+                              </Badge>
+                            )}
+                          </div>
+                        </TableCell>
                         <TableCell className="text-slate-300">
                           {user.createdAt?.toDate?.()?.toLocaleDateString() ||
                             "N/A"}
                         </TableCell>
                         <TableCell>
                           <div className="flex flex-wrap gap-2">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="bg-white text-slate-800"
+                              onClick={() => {
+                                setSelectedUser(user);
+                                setIsFilterAccessOpen(true);
+                              }}
+                            >
+                              <SlidersHorizontal className="w-4 h-4 mr-1" />
+                              Filters
+                            </Button>
                             {/* Pending user actions */}
                             {user.status === "pending" && (
                               <>
@@ -981,6 +1027,26 @@ const UserManagement = () => {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+
+        <UserFilterAccessDialog
+          user={selectedUser as FilterAccessUser | null}
+          open={isFilterAccessOpen}
+          onOpenChange={setIsFilterAccessOpen}
+          buttons={filterButtons}
+          onSaved={(userId, allowedIds) => {
+            setUsers((current) =>
+              current.map((user) => {
+                if (user.id !== userId) return user;
+                if (allowedIds === null) {
+                  const next = { ...user };
+                  delete next.allowedFilterButtonIds;
+                  return next;
+                }
+                return { ...user, allowedFilterButtonIds: allowedIds };
+              })
+            );
+          }}
+        />
       </div>
     </div>
   );

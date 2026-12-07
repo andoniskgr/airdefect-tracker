@@ -38,6 +38,8 @@ type UserData = {
   disabledBy?: string | null;
   roleChangedAt?: Date | null;
   roleChangedBy?: string | null;
+  /** Absent means every filter button. An array is the buttons this user may use. */
+  allowedFilterButtonIds?: string[] | null;
 };
 
 type AuthContextType = {
@@ -417,10 +419,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       userDocRef,
       async (docSnapshot) => {
         if (docSnapshot.exists()) {
-          const userData = docSnapshot.data();
+          const latestUser = docSnapshot.data();
 
           // If user becomes disabled while logged in, sign them out immediately
-          if (userData.disabled === true) {
+          if (latestUser.disabled === true) {
             try {
               await signOut(auth);
               setUserData(null);
@@ -437,7 +439,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
                 });
               }
             } catch (error) {}
+            return;
           }
+
+          setUserData({
+            id: docSnapshot.id,
+            ...(latestUser as Omit<UserData, "id">),
+          });
         }
       },
       (error) => {}
