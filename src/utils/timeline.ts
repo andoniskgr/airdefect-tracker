@@ -117,16 +117,34 @@ function eventTime(value: string): number {
   return Number.isNaN(time) ? Number.POSITIVE_INFINITY : time;
 }
 
+export function looksLikeEmail(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+}
+
+/** Shows a 4-letter user code when the stored actor is an email we can match. */
+export function timelineActorLabel(
+  stored: string | null | undefined,
+  emailToCode?: ReadonlyMap<string, string>
+): string {
+  const value = (stored ?? "").trim();
+  if (!value) return "Unknown";
+  if (!emailToCode || !looksLikeEmail(value)) return value;
+  const code = emailToCode.get(value.toLowerCase())?.trim();
+  if (code && !looksLikeEmail(code)) return code;
+  return value;
+}
+
 /** Notes and every stored field change, oldest first. */
 export function buildRecordTimeline(
-  record: Pick<DefectRecord, "timeline" | "history">
+  record: Pick<DefectRecord, "timeline" | "history">,
+  emailToCode?: ReadonlyMap<string, string>
 ): RecordTimelineItem[] {
   const notes: RecordTimelineItem[] = sortTimeline(record.timeline).map(
     (entry) => ({
       kind: "note",
       id: entry.id,
       at: entry.occurredAt,
-      who: entry.createdBy || "Unknown",
+      who: timelineActorLabel(entry.createdBy, emailToCode),
       text: entry.note,
       entry,
     })
@@ -139,7 +157,7 @@ export function buildRecordTimeline(
       kind: "change" as const,
       id: entry.id,
       at: entry.changedAt,
-      who: entry.changedBy || "Unknown",
+      who: timelineActorLabel(entry.changedBy, emailToCode),
       text: describeHistoryChange(entry),
     }));
 
@@ -162,12 +180,16 @@ export function buildTimelinePrintDocument(options: {
   record: DefectRecord;
   entries: TimelineEntry[];
   printedBy: string;
+  emailToCode?: ReadonlyMap<string, string>;
 }): string {
-  const { record, printedBy } = options;
-  const ordered = buildRecordTimeline({
-    timeline: options.entries,
-    history: record.history,
-  });
+  const { record, printedBy, emailToCode } = options;
+  const ordered = buildRecordTimeline(
+    {
+      timeline: options.entries,
+      history: record.history,
+    },
+    emailToCode
+  );
   const registration = escapeHtml(record.registration || "Record");
   const entriesHtml =
     ordered.length === 0
@@ -177,9 +199,14 @@ export function buildTimelinePrintDocument(options: {
             const when = escapeHtml(formatWhen(item.at, "dd/MM/yyyy HH:mm"));
             const text = escapeHtml(item.text || "");
             const who = escapeHtml(item.who || "Unknown");
+            const editor = escapeHtml(
+              item.kind === "note" && item.entry.updatedBy
+                ? timelineActorLabel(item.entry.updatedBy, emailToCode)
+                : item.who || "Unknown"
+            );
             const edited =
               item.kind === "note" && item.entry.updatedAt
-                ? `<div class="meta">Edited by ${escapeHtml(item.entry.updatedBy || who)} on ${escapeHtml(formatWhen(item.entry.updatedAt, "dd/MM/yyyy HH:mm"))}</div>`
+                ? `<div class="meta">Edited by ${editor} on ${escapeHtml(formatWhen(item.entry.updatedAt, "dd/MM/yyyy HH:mm"))}</div>`
                 : "";
             const label = item.kind === "change" ? "Change" : "Note";
             return `<li><div class="when">${when}</div><div class="kind">${label}</div><div class="note">${text}</div><div class="meta">By ${who}</div>${edited}</li>`;
