@@ -5,11 +5,14 @@ import { notifyDefectRecordChange } from "../../utils/defectNotifications";
 import { DefectRecord } from "../../components/defect-records/DefectRecord.types";
 import { trackFieldChanges, createInitialHistory } from "../../utils/historyUtils";
 import { Dispatch, SetStateAction, useEffect, useState } from "react";
+import { useAuth } from "../../context/AuthContext";
 
 export const useRecordOperations = (
   userEmail: string | null | undefined,
   setArchivedDates?: Dispatch<SetStateAction<string[]>>
 ) => {
+  const { userData } = useAuth();
+  const changedBy = userData?.userCode || userEmail || "unknown";
   const [archivedDatesLoaded, setArchivedDatesLoaded] = useState(false);
 
   useEffect(() => {
@@ -68,7 +71,7 @@ export const useRecordOperations = (
       } as DefectRecord;
 
       // Track the field change for history
-      const changes = trackFieldChanges(record, updatedRecord, userEmail || 'unknown');
+      const changes = trackFieldChanges(record, updatedRecord, changedBy);
       if (changes.length > 0) {
         updatedRecord.history = [...(record.history || []), ...changes];
       }
@@ -96,7 +99,7 @@ export const useRecordOperations = (
 
       // Track changes if old record is provided
       if (oldRecord) {
-        const changes = trackFieldChanges(oldRecord, updatedRecord, userEmail || 'unknown');
+        const changes = trackFieldChanges(oldRecord, updatedRecord, changedBy);
         if (changes.length > 0) {
           updatedRecord.history = [...(oldRecord.history || []), ...changes];
         }

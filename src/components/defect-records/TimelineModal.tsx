@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -18,6 +18,7 @@ import { format } from "date-fns";
 import { Clock, Lock, Pencil, Plus, Printer, Trash2 } from "lucide-react";
 import {
   TIMELINE_NOTE_MAX_LENGTH,
+  buildRecordTimeline,
   buildTimelinePrintDocument,
   createTimelineId,
   parseTimelineDate,
@@ -64,8 +65,6 @@ export const TimelineModal = ({
   const [editOccurredAt, setEditOccurredAt] = useState("");
   const [editNote, setEditNote] = useState("");
   const [isSaving, setIsSaving] = useState(false);
-  const listRootRef = useRef<HTMLDivElement>(null);
-  const entryCountRef = useRef(0);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -80,17 +79,9 @@ export const TimelineModal = ({
     setEntries(sortTimeline(record.timeline));
   }, [record, isSaving, editingId]);
 
-  useEffect(() => {
-    const grew = entries.length > entryCountRef.current;
-    entryCountRef.current = entries.length;
-    if (!grew) return;
-    const viewport = listRootRef.current?.querySelector(
-      "[data-radix-scroll-area-viewport]"
-    );
-    if (viewport instanceof HTMLElement) {
-      viewport.scrollTop = viewport.scrollHeight;
-    }
-  }, [entries.length]);
+  const items = record
+    ? buildRecordTimeline({ timeline: entries, history: record.history })
+    : [];
 
   if (!record) return null;
 
@@ -211,9 +202,11 @@ export const TimelineModal = ({
             Timeline — {record.registration || "Record"}
           </DialogTitle>
           <DialogDescription>
+            Every change on this record, with the time, what changed, and who
+            made it.
             {canEdit
-              ? "Add, edit, or remove events. Only an administrator can change this timeline."
-              : "View only. Only an administrator can edit this timeline."}
+              ? " Administrators can also add notes."
+              : " Only an administrator can add notes."}
           </DialogDescription>
           {showPrint && (
             <div>
@@ -246,39 +239,39 @@ export const TimelineModal = ({
         {!canEdit && (
           <div className="flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
             <Lock className="h-4 w-4" />
-            Editing is limited to administrators.
+            Notes can be added only by an administrator. Record changes are listed for everyone.
           </div>
         )}
 
-        <ScrollArea ref={listRootRef} className="h-[40vh] pr-4">
-          {entries.length === 0 ? (
+        <ScrollArea className="h-[min(50vh,420px)] min-h-[280px] shrink-0 pr-4">
+          {items.length === 0 ? (
             <div className="py-8 text-center text-gray-500">
               <Clock className="mx-auto mb-3 h-10 w-10 text-gray-300" />
               <p>No timeline entries yet.</p>
             </div>
           ) : (
             <ol className="relative ml-3 border-l border-slate-300">
-              {entries.map((entry) => (
-                <li key={entry.id} className="relative mb-4 ml-6">
+              {items.map((item) => (
+                <li key={`${item.kind}-${item.id}`} className="relative mb-4 ml-6">
                   <span className="absolute -left-[31px] top-1.5 h-3 w-3 rounded-full border-2 border-white bg-slate-800" />
-                  {editingId === entry.id ? (
+                  {item.kind === "note" && editingId === item.id ? (
                     <div className="space-y-2 rounded-md border bg-white p-3">
-                      <Label htmlFor={`timeline-edit-when-${entry.id}`}>
+                      <Label htmlFor={`timeline-edit-when-${item.id}`}>
                         When
                       </Label>
                       <Input
-                        id={`timeline-edit-when-${entry.id}`}
+                        id={`timeline-edit-when-${item.id}`}
                         type="datetime-local"
                         value={editOccurredAt}
                         onChange={(event) =>
                           setEditOccurredAt(event.target.value)
                         }
                       />
-                      <Label htmlFor={`timeline-edit-note-${entry.id}`}>
+                      <Label htmlFor={`timeline-edit-note-${item.id}`}>
                         Note
                       </Label>
                       <Textarea
-                        id={`timeline-edit-note-${entry.id}`}
+                        id={`timeline-edit-note-${item.id}`}
                         value={editNote}
                         maxLength={TIMELINE_NOTE_MAX_LENGTH}
                         onChange={(event) => setEditNote(event.target.value)}
@@ -309,25 +302,28 @@ export const TimelineModal = ({
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <p className="text-sm font-semibold text-slate-800">
-                            {formatStamp(entry.occurredAt)}
+                            {formatStamp(item.at)}
+                          </p>
+                          <p className="mt-1 text-xs font-medium uppercase tracking-wide text-slate-500">
+                            {item.kind === "change" ? "Change" : "Note"}
                           </p>
                           <p className="mt-1 whitespace-pre-wrap text-sm text-slate-800">
-                            {entry.note}
+                            {item.text}
                           </p>
                           <p className="mt-2 text-xs text-slate-500">
-                            {entry.createdBy}
-                            {entry.updatedAt
-                              ? ` · edited ${formatStamp(entry.updatedAt)}`
+                            By {item.who}
+                            {item.kind === "note" && item.entry.updatedAt
+                              ? ` · edited ${formatStamp(item.entry.updatedAt)}`
                               : ""}
                           </p>
                         </div>
-                        {canEdit && (
+                        {canEdit && item.kind === "note" && (
                           <div className="flex shrink-0 gap-1">
                             <Button
                               type="button"
                               size="sm"
                               variant="outline"
-                              onClick={() => startEdit(entry)}
+                              onClick={() => startEdit(item.entry)}
                               disabled={isSaving}
                             >
                               <Pencil className="h-3 w-3" />
@@ -337,7 +333,7 @@ export const TimelineModal = ({
                               type="button"
                               size="sm"
                               variant="outline"
-                              onClick={() => handleDelete(entry)}
+                              onClick={() => handleDelete(item.entry)}
                               disabled={isSaving}
                               className="text-red-600"
                             >
