@@ -7,6 +7,7 @@ import {
   describeHistoryChange,
   parseTimelineDate,
   sortTimeline,
+  timelineActorLabel,
   toDatetimeLocalValue,
 } from "./timeline.ts";
 import { RecordHistoryEntry } from "../components/defect-records/DefectRecord.types";
@@ -151,6 +152,60 @@ test("timeline includes each record change with what changed and who", () => {
     html.indexOf("Called maintenance") <
       html.indexOf("Changed Remarks from MONITOR to CLEARED")
   );
+});
+
+test("timeline shows a 4-letter code instead of an email", () => {
+  const emailToCode = new Map([
+    ["tech@example.com", "TECH"],
+    ["lead@example.com", "LEAD"],
+  ]);
+  assert.equal(timelineActorLabel("TECH", emailToCode), "TECH");
+  assert.equal(timelineActorLabel("tech@example.com", emailToCode), "TECH");
+  assert.equal(timelineActorLabel("  ", emailToCode), "Unknown");
+
+  const history: RecordHistoryEntry[] = [
+    {
+      id: "h-email",
+      recordId: "rec-1",
+      field: "ok",
+      oldValue: false,
+      newValue: true,
+      changedBy: "tech@example.com",
+      changedAt: "2026-12-07T11:00:00.000Z",
+      changeType: "update",
+    },
+  ];
+  const withEmail: DefectRecord = {
+    ...record,
+    history,
+    timeline: [
+      {
+        id: "note-email",
+        occurredAt: "2026-12-07T13:00:00.000Z",
+        note: "Called maintenance",
+        createdBy: "lead@example.com",
+        createdAt: "2026-12-07T13:00:00.000Z",
+        updatedBy: "tech@example.com",
+        updatedAt: "2026-12-07T14:00:00.000Z",
+      },
+    ],
+  };
+
+  const items = buildRecordTimeline(withEmail, emailToCode);
+  assert.equal(items[0].who, "TECH");
+  assert.equal(items[1].who, "LEAD");
+
+  const html = buildTimelinePrintDocument({
+    record: withEmail,
+    entries: withEmail.timeline || [],
+    printedBy: "LEAD",
+    emailToCode,
+  });
+  assert.match(html, /By TECH/);
+  assert.match(html, /By LEAD/);
+  assert.match(html, /Edited by TECH/);
+  assert.equal(html.includes("tech@example.com"), false);
+  assert.equal(html.includes("lead@example.com"), false);
 });
 
 test("datetime-local values round-trip through an ISO timestamp", () => {
