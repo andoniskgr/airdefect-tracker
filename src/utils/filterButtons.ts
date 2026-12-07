@@ -14,6 +14,7 @@ import {
   DEFAULT_FILTER_BUTTONS,
   parseFilterButtonCatalog,
   type FilterButtonConfig,
+  type RecordActionButton,
 } from "@/utils/filterButtonLogic";
 
 export const FILTER_BUTTONS_DOC = "filterButtons";
@@ -90,14 +91,16 @@ export async function removeFilterButtonFromUsers(
 
 export async function saveUserFilterAccess(
   userId: string,
-  allowedFilterButtonIds: string[] | null
+  allowedFilterButtonIds: string[] | null,
+  hiddenRecordActions: RecordActionButton[]
 ): Promise<void> {
   const userRef = doc(db, "users", userId);
-  if (allowedFilterButtonIds === null) {
-    await updateDoc(userRef, { allowedFilterButtonIds: deleteField() });
-    return;
-  }
-  await updateDoc(userRef, { allowedFilterButtonIds });
+  await updateDoc(userRef, {
+    allowedFilterButtonIds:
+      allowedFilterButtonIds === null ? deleteField() : allowedFilterButtonIds,
+    hiddenRecordActions:
+      hiddenRecordActions.length === 0 ? deleteField() : hiddenRecordActions,
+  });
 }
 
 export function filterButtonErrorMessage(

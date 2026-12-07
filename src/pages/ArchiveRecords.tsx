@@ -6,6 +6,7 @@ import { format } from "date-fns";
 import { RecordsTable } from "../components/defect-records/RecordsTable";
 import { useDefectRecords } from "../hooks/useDefectRecords";
 import { useAuth } from "../context/AuthContext";
+import { isRecordActionVisible } from "../utils/filterButtonLogic";
 import { toast } from "sonner";
 import { useDefectForm } from "../hooks/useDefectForm";
 import { EditDefectModal } from "../components/defect-records/EditDefectModal";
@@ -23,7 +24,8 @@ import {
 } from "@/components/ui/alert-dialog";
 
 const ArchiveRecords = () => {
-  const { currentUser, getUserData } = useAuth();
+  const { currentUser, getUserData, userData } = useAuth();
+  const showPrint = isRecordActionVisible(userData?.hiddenRecordActions, "print");
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [archivedDates, setArchivedDates] = useState<string[]>([]);
   const [selectedDates, setSelectedDates] = useState<string[]>([]);
@@ -406,15 +408,18 @@ const ArchiveRecords = () => {
               <h2 className="text-xl font-semibold">
                 Records from {format(new Date(selectedDate), "dd/MM/yyyy")}
               </h2>
-              <Button
-                onClick={handlePrint}
-                variant="outline"
-                className="bg-white text-slate-800 border-slate-300 hover:bg-slate-100"
-                disabled={loading || recordsToShow.length === 0}
-              >
-                <Printer className="mr-2 h-4 w-4" />
-                Print
-              </Button>
+              {showPrint && (
+                <Button
+                  onClick={handlePrint}
+                  variant="outline"
+                  data-action="print"
+                  className="bg-white text-slate-800 border-slate-300 hover:bg-slate-100"
+                  disabled={loading || recordsToShow.length === 0}
+                >
+                  <Printer className="mr-2 h-4 w-4" />
+                  Print
+                </Button>
+              )}
             </div>
 
             {loading ? (

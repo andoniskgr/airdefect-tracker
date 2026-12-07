@@ -14,8 +14,10 @@ import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import {
   describeFilterButton,
+  isRecordActionVisible,
   type FilterButtonConfig,
   type FilterButtonGroup,
+  type RecordActionButton,
 } from "@/utils/filterButtonLogic";
 import {
   filterButtonErrorMessage,
@@ -27,6 +29,7 @@ export interface FilterAccessUser {
   email: string;
   userCode: string;
   allowedFilterButtonIds?: string[] | null;
+  hiddenRecordActions?: RecordActionButton[];
 }
 
 interface UserFilterAccessDialogProps {
@@ -34,7 +37,11 @@ interface UserFilterAccessDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   buttons: FilterButtonConfig[];
-  onSaved: (userId: string, allowedIds: string[] | null) => void;
+  onSaved: (
+    userId: string,
+    allowedIds: string[] | null,
+    hiddenRecordActions: RecordActionButton[]
+  ) => void;
 }
 
 export function UserFilterAccessDialog({
@@ -46,6 +53,8 @@ export function UserFilterAccessDialog({
 }: UserFilterAccessDialogProps) {
   const [limited, setLimited] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
+  const [showExcel, setShowExcel] = useState(true);
+  const [showPrint, setShowPrint] = useState(true);
   const [saving, setSaving] = useState(false);
   const [seededFor, setSeededFor] = useState<string | null>(null);
 
@@ -64,6 +73,8 @@ export function UserFilterAccessDialog({
           )
         : buttons.map((button) => button.id)
     );
+    setShowExcel(isRecordActionVisible(user.hiddenRecordActions, "excel"));
+    setShowPrint(isRecordActionVisible(user.hiddenRecordActions, "print"));
     setSeededFor(user.id);
   }, [open, user, buttons, seededFor]);
 
@@ -88,16 +99,16 @@ export function UserFilterAccessDialog({
     const allowedIds = limited
       ? selected.filter((id) => buttons.some((button) => button.id === id))
       : null;
+    const hiddenRecordActions: RecordActionButton[] = [
+      ...(showExcel ? [] : ["excel" as const]),
+      ...(showPrint ? [] : ["print" as const]),
+    ];
 
     try {
       setSaving(true);
-      await saveUserFilterAccess(user.id, allowedIds);
-      onSaved(user.id, allowedIds);
-      toast.success(
-        allowedIds === null
-          ? `${user.userCode} can use every filter button`
-          : `Saved filter buttons for ${user.userCode}`
-      );
+      await saveUserFilterAccess(user.id, allowedIds, hiddenRecordActions);
+      onSaved(user.id, allowedIds, hiddenRecordActions);
+      toast.success(`Saved button access for ${user.userCode}`);
       onOpenChange(false);
     } catch (error) {
       toast.error(filterButtonErrorMessage(error, "save this user's filters"));
@@ -179,9 +190,9 @@ export function UserFilterAccessDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Filter buttons for {user?.userCode}</DialogTitle>
+          <DialogTitle>Buttons for {user?.userCode}</DialogTitle>
           <DialogDescription>
-            Choose which filter buttons this user sees on Defect Records.
+            Choose the filter buttons, Excel, and Print this user sees.
             {user?.email ? ` ${user.email}` : ""}
           </DialogDescription>
         </DialogHeader>
@@ -223,6 +234,35 @@ export function UserFilterAccessDialog({
               )}
             </div>
           )}
+          <div className="space-y-2">
+            <h3 className="text-sm font-semibold text-slate-800">Excel and Print</h3>
+            <p className="text-xs text-slate-500">
+              Uncheck a button to hide it from this user on Defect Records and
+              Archive.
+            </p>
+            <label
+              htmlFor="show-excel"
+              className="flex items-center gap-3 rounded-md border border-slate-200 px-3 py-2"
+            >
+              <Checkbox
+                id="show-excel"
+                checked={showExcel}
+                onCheckedChange={(checked) => setShowExcel(checked === true)}
+              />
+              <span className="text-sm font-medium text-slate-900">Excel</span>
+            </label>
+            <label
+              htmlFor="show-print"
+              className="flex items-center gap-3 rounded-md border border-slate-200 px-3 py-2"
+            >
+              <Checkbox
+                id="show-print"
+                checked={showPrint}
+                onCheckedChange={(checked) => setShowPrint(checked === true)}
+              />
+              <span className="text-sm font-medium text-slate-900">Print</span>
+            </label>
+          </div>
         </div>
         <DialogFooter>
           <Button

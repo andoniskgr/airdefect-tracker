@@ -452,3 +452,52 @@ export function parseFilterButtonCatalog(data: unknown): {
 
   return { buttons: normalizeFilterButtonOrders(parsed), recognized: true };
 }
+
+export const RECORD_ACTION_BUTTONS = ["excel", "print"] as const;
+
+export type RecordActionButton = (typeof RECORD_ACTION_BUTTONS)[number];
+
+const RECORD_ACTION_LABELS: Record<RecordActionButton, string> = {
+  excel: "Excel",
+  print: "Print",
+};
+
+export function parseHiddenRecordActions(value: unknown): RecordActionButton[] {
+  if (!Array.isArray(value)) return [];
+  return RECORD_ACTION_BUTTONS.filter((action) => value.includes(action));
+}
+
+export function isRecordActionVisible(
+  hidden: unknown,
+  action: RecordActionButton
+): boolean {
+  return !parseHiddenRecordActions(hidden).includes(action);
+}
+
+export function describeRecordActions(hidden: unknown): string {
+  const hiddenActions = parseHiddenRecordActions(hidden);
+  if (hiddenActions.length === 0) return "Excel and Print shown";
+  const visible = RECORD_ACTION_BUTTONS.filter(
+    (action) => !hiddenActions.includes(action)
+  );
+  if (visible.length === 0) return "Excel and Print hidden";
+  return `${visible.map((action) => RECORD_ACTION_LABELS[action]).join(" and ")} only`;
+}
+
+export function withUpdatedButtonAccess<
+  T extends {
+    allowedFilterButtonIds?: string[] | null;
+    hiddenRecordActions?: RecordActionButton[];
+  },
+>(
+  user: T,
+  allowedIds: string[] | null,
+  hiddenRecordActions: RecordActionButton[]
+): T {
+  const next = { ...user };
+  if (allowedIds === null) delete next.allowedFilterButtonIds;
+  else next.allowedFilterButtonIds = allowedIds;
+  if (hiddenRecordActions.length === 0) delete next.hiddenRecordActions;
+  else next.hiddenRecordActions = hiddenRecordActions;
+  return next;
+}
