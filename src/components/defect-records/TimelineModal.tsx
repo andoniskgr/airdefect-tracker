@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -6,13 +6,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { DefectRecord, TimelineEntry } from "./DefectRecord.types";
 import { useAuth } from "@/context/AuthContext";
+import { getUserByEmail } from "@/utils/firebaseDB";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { Clock, Lock, Pencil, Plus, Printer, Trash2 } from "lucide-react";
@@ -21,9 +21,11 @@ import {
   buildRecordTimeline,
   buildTimelinePrintDocument,
   createTimelineId,
+  looksLikeEmail,
   parseTimelineDate,
   printHtmlDocument,
   sortTimeline,
+  timelineActorLabel,
   toDatetimeLocalValue,
 } from "@/utils/timeline";
 import { isRecordActionVisible } from "@/utils/filterButtonLogic";
@@ -45,6 +47,27 @@ const formatStamp = (value: string) => {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value || "—";
   return format(date, "dd/MM/yyyy HH:mm");
+};
+
+const loadEmailCodes = async (emails: string[]) => {
+  const pairs = await Promise.all(
+    emails.map(async (email) => {
+      let user = await getUserByEmail(email);
+      if (!user && email.toLowerCase() !== email) {
+        user = await getUserByEmail(email.toLowerCase());
+      }
+      const code =
+        user && typeof (user as { userCode?: unknown }).userCode === "string"
+          ? (user as { userCode: string }).userCode.trim()
+          : "";
+      return code && !looksLikeEmail(code)
+        ? ([email.toLowerCase(), code] as const)
+        : null;
+    })
+  );
+  return new Map(
+    pairs.filter((pair): pair is readonly [string, string] => !!pair)
+  );
 };
 
 export const TimelineModal = ({
@@ -71,6 +94,39 @@ export const TimelineModal = ({
   const [editOccurredAt, setEditOccurredAt] = useState("");
   const [editNote, setEditNote] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [emailToCode, setEmailToCode] = useState<ReadonlyMap<string, string>>(
+    () => new Map()
+  );
+
+  const actorEmails = useMemo(() => {
+    const found = new Map<string, string>();
+    const consider = (value?: string) => {
+      const trimmed = value?.trim() ?? "";
+      if (!looksLikeEmail(trimmed)) return;
+      const key = trimmed.toLowerCase();
+      if (!found.has(key)) found.set(key, trimmed);
+    };
+    for (const entry of entries) {
+      consider(entry.createdBy);
+      consider(entry.updatedBy);
+    }
+    for (const entry of record?.history ?? []) consider(entry.changedBy);
+    return [...found.values()].sort().join("\n");
+  }, [entries, record]);
+
+  useEffect(() => {
+    if (!isOpen || !actorEmails) {
+      setEmailToCode(new Map());
+      return;
+    }
+    let cancelled = false;
+    loadEmailCodes(actorEmails.split("\n")).then((map) => {
+      if (!cancelled) setEmailToCode(map);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, actorEmails]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -88,6 +144,7 @@ export const TimelineModal = ({
   const items = record
     ? buildRecordTimeline(
         { timeline: entries, history: record.history },
+        emailToCode,
         userData?.hiddenRecordFields
       )
     : [];
@@ -187,11 +244,15 @@ export const TimelineModal = ({
     if (saved && editingId === entry.id) setEditingId(null);
   };
 
-  const handlePrint = () => {
+  const handlePrint = async () => {
+    const codes = actorEmails
+      ? await loadEmailCodes(actorEmails.split("\n"))
+      : emailToCode;
     const html = buildTimelinePrintDocument({
       record,
       entries,
-      printedBy: actor,
+      printedBy: timelineActorLabel(actor, codes),
+      emailToCode: codes,
       hiddenRecordFields: userData?.hiddenRecordFields,
     });
     const opened = printHtmlDocument(html);
@@ -206,7 +267,14 @@ export const TimelineModal = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[85vh] flex-col overflow-hidden sm:max-w-2xl">
+      <DialogContent
+        className={
+          canEdit
+            ? "flex max-h-[85vh] w-full flex-col gap-4 overflow-hidden sm:max-w-2xl"
+            : "flex max-h-[85vh] w-full flex-col gap-4 overflow-y-auto sm:max-w-2xl"
+        }
+      >
+        <div className="min-h-0 shrink space-y-3 overflow-y-auto overscroll-contain pr-3">
         <DialogHeader className="space-y-2 pr-8">
           <DialogTitle className="text-xl uppercase">
             Timeline — {record.registration || "Record"}
@@ -255,7 +323,6 @@ export const TimelineModal = ({
           </div>
         )}
 
-        <ScrollArea className="h-[min(50vh,420px)] min-h-[280px] shrink-0 pr-4">
           {items.length === 0 ? (
             <div className="py-8 text-center text-gray-500">
               <Clock className="mx-auto mb-3 h-10 w-10 text-gray-300" />
@@ -361,10 +428,10 @@ export const TimelineModal = ({
               ))}
             </ol>
           )}
-        </ScrollArea>
+        </div>
 
         {canEdit && (
-          <div className="space-y-2 border-t pt-4">
+          <div className="shrink-0 space-y-2 border-t pt-4">
             <p className="text-sm font-semibold uppercase text-slate-800">
               Add entry
             </p>
