@@ -13,6 +13,18 @@ export interface RecordHistoryEntry {
   changeType: 'create' | 'update' | 'delete';
 }
 
+/** A dated note on a defect record. Only administrators can change these. */
+export interface TimelineEntry {
+  id: string;
+  /** When the event happened (ISO-8601). */
+  occurredAt: string;
+  note: string;
+  createdBy: string;
+  createdAt: string;
+  updatedBy?: string;
+  updatedAt?: string;
+}
+
 export interface DefectRecord {
   id: string;
   date: string;
@@ -37,6 +49,7 @@ export interface DefectRecord {
   updatedBy?: string;
   updatedAt?: string;
   history?: RecordHistoryEntry[];
+  timeline?: TimelineEntry[];
 }
 
 export type ExportType = 'pdf' | 'excel';
