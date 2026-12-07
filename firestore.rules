@@ -4,13 +4,13 @@ service cloud.firestore {
     // Users collection - allow queries for login purposes and user management
     match /users/{userId} {
       // A user can read their own profile, and can update it, but cannot
-      // change which filter buttons an administrator assigned to them.
+      // change which filter, Excel, or Print buttons an administrator assigned.
       allow read: if request.auth != null && request.auth.uid == userId;
       allow create: if request.auth != null && request.auth.uid == userId
-        && !request.resource.data.keys().hasAny(['allowedFilterButtonIds']);
+        && !request.resource.data.keys().hasAny(['allowedFilterButtonIds', 'hiddenRecordActions']);
       allow update: if request.auth != null && request.auth.uid == userId
         && !request.resource.data.diff(resource.data).affectedKeys()
-          .hasAny(['allowedFilterButtonIds']);
+          .hasAny(['allowedFilterButtonIds', 'hiddenRecordActions']);
       allow delete: if request.auth != null && request.auth.uid == userId;
       
       // Allow admins to read/write all user data

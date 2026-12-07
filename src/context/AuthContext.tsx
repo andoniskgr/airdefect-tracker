@@ -40,6 +40,8 @@ type UserData = {
   roleChangedBy?: string | null;
   /** Absent means every filter button. An array is the buttons this user may use. */
   allowedFilterButtonIds?: string[] | null;
+  /** Absent means Excel and Print are both shown. */
+  hiddenRecordActions?: ("excel" | "print")[];
 };
 
 type AuthContextType = {

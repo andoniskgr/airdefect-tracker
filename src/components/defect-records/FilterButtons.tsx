@@ -17,6 +17,7 @@ import {
 import { SearchInput } from "./SearchInput";
 import {
   describeFilterButton,
+  isRecordActionVisible,
   type FilterButtonConfig,
 } from "@/utils/filterButtonLogic";
 
@@ -56,7 +57,9 @@ export const FilterButtons = ({
 }: FilterButtonsProps) => {
   const isMobile = useIsMobile();
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const { getUserData } = useAuth();
+  const { getUserData, userData } = useAuth();
+  const showExcel = isRecordActionVisible(userData?.hiddenRecordActions, "excel");
+  const showPrint = isRecordActionVisible(userData?.hiddenRecordActions, "print");
 
   const handlePrint = async () => {
     await printDefectRecords(records, {
@@ -205,20 +208,26 @@ export const FilterButtons = ({
               )}
             </div>
           )}
-          <Button
-            onClick={exportToExcel}
-            variant="outline"
-            className="text-sm uppercase ml-2 bg-white text-slate-800 border-slate-300 hover:bg-slate-100 font-semibold"
-          >
-            <FileSpreadsheet className="mr-2 h-4 w-4" /> Excel
-          </Button>
-          <Button
-            onClick={handlePrint}
-            variant="outline"
-            className="text-sm uppercase ml-2 bg-white text-slate-800 border-slate-300 hover:bg-slate-100 font-semibold"
-          >
-            <Printer className="mr-2 h-4 w-4" /> Print
-          </Button>
+          {showExcel && (
+            <Button
+              onClick={exportToExcel}
+              variant="outline"
+              data-action="excel"
+              className="text-sm uppercase ml-2 bg-white text-slate-800 border-slate-300 hover:bg-slate-100 font-semibold"
+            >
+              <FileSpreadsheet className="mr-2 h-4 w-4" /> Excel
+            </Button>
+          )}
+          {showPrint && (
+            <Button
+              onClick={handlePrint}
+              variant="outline"
+              data-action="print"
+              className="text-sm uppercase ml-2 bg-white text-slate-800 border-slate-300 hover:bg-slate-100 font-semibold"
+            >
+              <Printer className="mr-2 h-4 w-4" /> Print
+            </Button>
+          )}
         </div>
 
         <Button

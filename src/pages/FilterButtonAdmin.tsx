@@ -41,12 +41,16 @@ import { collection, getDocs, orderBy, query } from "firebase/firestore";
 import { db } from "@/utils/firebaseDB";
 import {
   describeFilterButton,
+  describeRecordActions,
   describeUserFilterAccess,
   moveFilterButton,
+  parseHiddenRecordActions,
   removeFilterButton,
   upsertFilterButton,
+  withUpdatedButtonAccess,
   type FilterButtonConfig,
   type FilterButtonGroup,
+  type RecordActionButton,
 } from "@/utils/filterButtonLogic";
 import {
   filterButtonErrorMessage,
@@ -92,6 +96,9 @@ const FilterButtonAdmin = () => {
               allowedFilterButtonIds: Array.isArray(data.allowedFilterButtonIds)
                 ? data.allowedFilterButtonIds
                 : undefined,
+              hiddenRecordActions: parseHiddenRecordActions(
+                data.hiddenRecordActions
+              ),
             };
           })
         );
@@ -181,17 +188,17 @@ const FilterButtonAdmin = () => {
     }
   };
 
-  const handleAccessSaved = (userId: string, allowedIds: string[] | null) => {
+  const handleAccessSaved = (
+    userId: string,
+    allowedIds: string[] | null,
+    hiddenRecordActions: RecordActionButton[]
+  ) => {
     setUsers((current) =>
-      current.map((user) => {
-        if (user.id !== userId) return user;
-        if (allowedIds === null) {
-          const next = { ...user };
-          delete next.allowedFilterButtonIds;
-          return next;
-        }
-        return { ...user, allowedFilterButtonIds: allowedIds };
-      })
+      current.map((user) =>
+        user.id === userId
+          ? withUpdatedButtonAccess(user, allowedIds, hiddenRecordActions)
+          : user
+      )
     );
   };
 
@@ -350,8 +357,8 @@ const FilterButtonAdmin = () => {
           <CardHeader>
             <CardTitle className="text-white">Filter buttons by user</CardTitle>
             <CardDescription>
-              Each user can keep every button, or a list you choose. A user who
-              is not limited sees new buttons automatically.
+              Each user can keep every filter button, or a list you choose.
+              Excel and Print can be hidden on their own.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -384,6 +391,9 @@ const FilterButtonAdmin = () => {
                                 user.allowedFilterButtonIds,
                                 buttons
                               )}
+                            </span>
+                            <span className="text-xs text-slate-400">
+                              {describeRecordActions(user.hiddenRecordActions)}
                             </span>
                             {Array.isArray(user.allowedFilterButtonIds) && (
                               <Badge

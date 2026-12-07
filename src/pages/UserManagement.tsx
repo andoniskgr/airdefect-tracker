@@ -80,6 +80,11 @@ import {
   UserFilterAccessDialog,
   type FilterAccessUser,
 } from "@/components/admin/UserFilterAccessDialog";
+import {
+  describeRecordActions,
+  withUpdatedButtonAccess,
+  type RecordActionButton,
+} from "@/utils/filterButtonLogic";
 
 interface User {
   id: string;
@@ -96,6 +101,7 @@ interface User {
   roleChangedAt?: any;
   roleChangedBy?: string | null;
   allowedFilterButtonIds?: string[] | null;
+  hiddenRecordActions?: ("excel" | "print")[];
 }
 
 const UserManagement = () => {
@@ -599,6 +605,12 @@ const UserManagement = () => {
                                 Custom filters
                               </Badge>
                             )}
+                            {describeRecordActions(user.hiddenRecordActions) !==
+                              "Excel and Print shown" && (
+                              <span className="text-xs text-amber-800">
+                                {describeRecordActions(user.hiddenRecordActions)}
+                              </span>
+                            )}
                           </div>
                         </TableCell>
                         <TableCell className="text-slate-300">
@@ -1033,17 +1045,21 @@ const UserManagement = () => {
           open={isFilterAccessOpen}
           onOpenChange={setIsFilterAccessOpen}
           buttons={filterButtons}
-          onSaved={(userId, allowedIds) => {
+          onSaved={(
+            userId,
+            allowedIds,
+            hiddenRecordActions: RecordActionButton[]
+          ) => {
             setUsers((current) =>
-              current.map((user) => {
-                if (user.id !== userId) return user;
-                if (allowedIds === null) {
-                  const next = { ...user };
-                  delete next.allowedFilterButtonIds;
-                  return next;
-                }
-                return { ...user, allowedFilterButtonIds: allowedIds };
-              })
+              current.map((user) =>
+                user.id === userId
+                  ? withUpdatedButtonAccess(
+                      user,
+                      allowedIds,
+                      hiddenRecordActions
+                    )
+                  : user
+              )
             );
           }}
         />
