@@ -29,11 +29,11 @@ const groupRecordsByDate = (records: DefectRecord[]) => {
 export const printDefectRecords = async (
   records: DefectRecord[],
   options: PrintDefectRecordsOptions = {}
-) => {
-  if (records.length === 0) return;
+): Promise<boolean> => {
+  if (records.length === 0) return false;
 
   const printWindow = window.open("", "_blank", "width=800,height=600");
-  if (!printWindow) return;
+  if (!printWindow) return false;
 
   let userCode = "USER";
   if (options.getUserCode) {
@@ -266,4 +266,6 @@ export const printDefectRecords = async (
       }, 1000);
     }, 1000);
   });
+
+  return true;
 };

@@ -4,38 +4,27 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuTrigger,
-  ContextMenuSub,
-  ContextMenuSubContent,
-  ContextMenuSubTrigger,
-} from "@/components/ui/context-menu";
-import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import {
-  MessageSquare,
-  Trash,
-  FileText,
-  Settings,
-  History,
-  Globe,
-  Lock,
-} from "lucide-react";
+import { MessageSquare, Trash, Globe, Lock } from "lucide-react";
 import {
   DefectRecord,
   DEFECT_FIELD_MAX_LENGTH,
   REMARKS_FIELD_MAX_LENGTH,
+  TimelineEntry,
 } from "./DefectRecord.types";
 import { HistoryModal } from "./HistoryModal";
+import { TimelineModal } from "./TimelineModal";
+import { RegistrationContextMenu } from "./RegistrationContextMenu";
 import { toast } from "sonner";
 import { useState, useRef, useEffect } from "react";
 import { getUserByEmail } from "@/utils/firebaseDB";
+import { useAuth } from "@/context/AuthContext";
+import { printDefectRecords } from "@/utils/printDefectRecords";
+import { isRecordActionVisible } from "@/utils/filterButtonLogic";
 
 interface RecordRowProps {
   record: DefectRecord;
@@ -63,6 +52,12 @@ export const RecordRow = ({
   const [localData, setLocalData] = useState<DefectRecord>(record);
   const [isSaving, setIsSaving] = useState(false);
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
+  const [isTimelineModalOpen, setIsTimelineModalOpen] = useState(false);
+  const { getUserData, userData } = useAuth();
+  const showPrint = isRecordActionVisible(
+    userData?.hiddenRecordActions,
+    "print"
+  );
   const [creatorInfo, setCreatorInfo] = useState<string>("");
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const defectTextareaRef = useRef<HTMLTextAreaElement>(null);
@@ -580,6 +575,27 @@ export const RecordRow = ({
     setIsHistoryModalOpen(true);
   };
 
+  const handleTimeline = () => {
+    setIsTimelineModalOpen(true);
+  };
+
+  const handleSaveTimeline = async (timeline: TimelineEntry[]) => {
+    await handleUpdateRecord(record.id, { timeline }, record);
+  };
+
+  const handlePrintRecord = async () => {
+    const opened = await printDefectRecords([record], {
+      title: `Defect Record - ${record.registration || "Record"}`,
+      getUserCode: async () => {
+        const data = await getUserData();
+        return data?.userCode;
+      },
+    });
+    if (!opened) {
+      toast.error("Allow pop-ups to print this record");
+    }
+  };
+
   const shouldFlashUpd = (record: DefectRecord) => {
     // Check if UPD field is empty or record is marked as OK
     if (!record.upd || record.upd.trim() === "" || localData.ok) {
@@ -704,45 +720,30 @@ export const RecordRow = ({
 
         {/* Registration - 6 characters */}
         <TableCell className="py-3" style={{ width: "1.5%" }}>
-          <ContextMenu>
-            <ContextMenuTrigger asChild>
-              <Input
-                value={localData.registration}
-                onChange={(e) =>
-                  handleTextChange("registration", e.target.value, e)
-                }
-                onBlur={(e) => handleTextBlur("registration", e.target.value)}
-                onKeyDown={(e) => handleKeyDown(e, "registration")}
-                onFocus={handleFocus}
-                maxLength={6}
-                className="text-sm uppercase font-medium h-8 border-0 bg-transparent focus:bg-white focus:border focus:border-blue-300 w-[60px]"
-              />
-            </ContextMenuTrigger>
-            <ContextMenuContent>
-              <ContextMenuSub>
-                <ContextMenuSubTrigger>
-                  <FileText className="mr-2 h-4 w-4" />
-                  Service Order
-                </ContextMenuSubTrigger>
-                <ContextMenuSubContent>
-                  <ContextMenuItem onClick={handleDefectServiceOrder}>
-                    Defect
-                  </ContextMenuItem>
-                  <ContextMenuItem onClick={handleMELServiceOrder}>
-                    MEL
-                  </ContextMenuItem>
-                </ContextMenuSubContent>
-              </ContextMenuSub>
-              <ContextMenuItem onClick={handleManagerial}>
-                <Settings className="mr-2 h-4 w-4" />
-                Managerial
-              </ContextMenuItem>
-              <ContextMenuItem onClick={handleHistory}>
-                <History className="mr-2 h-4 w-4" />
-                History
-              </ContextMenuItem>
-            </ContextMenuContent>
-          </ContextMenu>
+          <RegistrationContextMenu
+            onDefectServiceOrder={handleDefectServiceOrder}
+            onMelServiceOrder={handleMELServiceOrder}
+            onTimeline={handleTimeline}
+            onPrint={() => {
+              void handlePrintRecord();
+            }}
+            showPrint={showPrint}
+            onHistory={handleHistory}
+            onManagerial={handleManagerial}
+          >
+            <Input
+              value={localData.registration}
+              onChange={(e) =>
+                handleTextChange("registration", e.target.value, e)
+              }
+              onBlur={(e) => handleTextBlur("registration", e.target.value)}
+              onKeyDown={(e) => handleKeyDown(e, "registration")}
+              onFocus={handleFocus}
+              maxLength={6}
+              title="Right-click for timeline, print, and more"
+              className="text-sm uppercase font-medium h-8 border-0 bg-transparent focus:bg-white focus:border focus:border-blue-300 w-[60px]"
+            />
+          </RegistrationContextMenu>
         </TableCell>
 
         {/* Station - 6 characters */}
@@ -998,6 +999,12 @@ export const RecordRow = ({
         isOpen={isHistoryModalOpen}
         onOpenChange={setIsHistoryModalOpen}
         record={record}
+      />
+      <TimelineModal
+        isOpen={isTimelineModalOpen}
+        onOpenChange={setIsTimelineModalOpen}
+        record={record}
+        onSave={handleSaveTimeline}
       />
     </>
   );

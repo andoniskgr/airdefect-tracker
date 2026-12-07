@@ -1,15 +1,26 @@
 import React, { useState } from "react";
-import { DefectRecord } from "./DefectRecord.types";
+import { DefectRecord, TimelineEntry } from "./DefectRecord.types";
 import { format } from "date-fns";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { MobileEditDefectModal } from "./MobileEditDefectModal";
+import { HistoryModal } from "./HistoryModal";
+import { TimelineModal } from "./TimelineModal";
+import { RegistrationContextMenu } from "./RegistrationContextMenu";
+import { printDefectRecords } from "@/utils/printDefectRecords";
+import { useAuth } from "@/context/AuthContext";
+import { isRecordActionVisible } from "@/utils/filterButtonLogic";
+import { toast } from "sonner";
 
 interface MobileRecordsTableProps {
   records: DefectRecord[];
   handleEditRecord: (record: DefectRecord) => void;
   handleDeleteRecord: (id: string) => void;
-  handleUpdateRecord: (id: string, updates: Partial<DefectRecord>) => void;
+  handleUpdateRecord: (
+    id: string,
+    updates: Partial<DefectRecord>,
+    oldRecord?: DefectRecord
+  ) => void | Promise<void>;
   handleToggleVisibility: (record: DefectRecord) => void;
   currentUserEmail?: string | null;
   isArchiveView?: boolean;
@@ -28,7 +39,14 @@ export const MobileRecordsTable = ({
     null
   );
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [timelineRecordId, setTimelineRecordId] = useState<string | null>(null);
+  const [historyRecordId, setHistoryRecordId] = useState<string | null>(null);
   const isMobile = useIsMobile();
+  const { getUserData, userData } = useAuth();
+  const showPrint = isRecordActionVisible(
+    userData?.hiddenRecordActions,
+    "print"
+  );
 
   const groupRecordsByDate = () => {
     const groups: { [key: string]: DefectRecord[] } = {};
@@ -68,6 +86,40 @@ export const MobileRecordsTable = ({
     setIsEditModalOpen(false);
     setSelectedRecord(null);
   };
+
+  const openServiceOrder = (
+    registration: string,
+    type?: "defect" | "mel"
+  ) => {
+    const params = new URLSearchParams({ aircraft: registration });
+    if (type) params.set("type", type);
+    window.open(`/service-order?${params.toString()}`, "_blank");
+  };
+
+  const handlePrintRecord = async (record: DefectRecord) => {
+    const opened = await printDefectRecords([record], {
+      title: `Defect Record - ${record.registration || "Record"}`,
+      getUserCode: async () => {
+        const data = await getUserData();
+        return data?.userCode;
+      },
+    });
+    if (!opened) {
+      toast.error("Allow pop-ups to print this record");
+    }
+  };
+
+  const handleSaveTimeline = async (
+    record: DefectRecord,
+    timeline: TimelineEntry[]
+  ) => {
+    await handleUpdateRecord(record.id, { timeline }, record);
+  };
+
+  const timelineRecord =
+    records.find((record) => record.id === timelineRecordId) ?? null;
+  const historyRecord =
+    records.find((record) => record.id === historyRecordId) ?? null;
 
   const getRowColorClass = (record: DefectRecord) => {
     if (record.nxs) return "bg-cyan-200 text-slate-800";
@@ -122,9 +174,31 @@ export const MobileRecordsTable = ({
                           <span className="text-sm font-medium text-gray-900 bg-blue-100 px-2 py-1 rounded shadow-sm">
                             {record.time}
                           </span>
-                          <span className="text-sm font-medium text-gray-900 bg-green-100 px-2 py-1 rounded shadow-sm">
-                            {record.registration}
-                          </span>
+                          <RegistrationContextMenu
+                            onDefectServiceOrder={() =>
+                              openServiceOrder(record.registration, "defect")
+                            }
+                            onMelServiceOrder={() =>
+                              openServiceOrder(record.registration, "mel")
+                            }
+                            onTimeline={() => setTimelineRecordId(record.id)}
+                            onPrint={() => {
+                              void handlePrintRecord(record);
+                            }}
+                            showPrint={showPrint}
+                            onHistory={() => setHistoryRecordId(record.id)}
+                            onManagerial={() =>
+                              toast.info("Managerial functionality coming soon!")
+                            }
+                          >
+                            <span
+                              className="text-sm font-medium text-gray-900 bg-green-100 px-2 py-1 rounded shadow-sm cursor-context-menu"
+                              title="Right-click for timeline, print, and more"
+                              onClick={(event) => event.stopPropagation()}
+                            >
+                              {record.registration}
+                            </span>
+                          </RegistrationContextMenu>
                           <span className="text-sm font-medium text-gray-900 bg-yellow-100 px-2 py-1 rounded shadow-sm">
                             {record.station}
                           </span>
@@ -161,6 +235,24 @@ export const MobileRecordsTable = ({
           onCancel={handleEditCancel}
         />
       )}
+      <HistoryModal
+        isOpen={historyRecord !== null}
+        onOpenChange={(open) => {
+          if (!open) setHistoryRecordId(null);
+        }}
+        record={historyRecord}
+      />
+      <TimelineModal
+        isOpen={timelineRecord !== null}
+        onOpenChange={(open) => {
+          if (!open) setTimelineRecordId(null);
+        }}
+        record={timelineRecord}
+        onSave={(timeline) => {
+          if (!timelineRecord) return;
+          return handleSaveTimeline(timelineRecord, timeline);
+        }}
+      />
     </div>
   );
 };
