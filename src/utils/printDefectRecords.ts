@@ -1,9 +1,11 @@
 import { format } from "date-fns";
 import { DefectRecord } from "@/components/defect-records/DefectRecord.types";
+import { isRecordFieldVisible } from "@/utils/recordFieldVisibility";
 
 interface PrintDefectRecordsOptions {
   title?: string;
   getUserCode?: () => Promise<string | undefined>;
+  hiddenRecordFields?: unknown;
 }
 
 const groupRecordsByDate = (records: DefectRecord[]) => {
@@ -48,6 +50,45 @@ export const printDefectRecords = async (
     options.title ||
     `Defect Records Report - ${format(new Date(), "dd/MM/yyyy")}`;
   const groupedRecords = groupRecordsByDate(records);
+  const printColumns: Array<{
+    key: "time" | "registration" | "station" | "defect" | "remarks" | "rst" | "dly" | "ok";
+    header: string;
+    check: boolean;
+  }> = [
+    { key: "time", header: "TIME", check: false },
+    { key: "registration", header: "A/C", check: false },
+    { key: "station", header: "STA", check: false },
+    { key: "defect", header: "DEFECT", check: false },
+    { key: "remarks", header: "REMARK", check: false },
+    { key: "rst", header: "RST", check: true },
+    { key: "dly", header: "DLY", check: true },
+    { key: "ok", header: "OK", check: true },
+  ];
+  const columns = printColumns.filter((column) => {
+    if (
+      column.key === "time" ||
+      column.key === "rst" ||
+      column.key === "dly" ||
+      column.key === "ok"
+    ) {
+      return isRecordFieldVisible(options.hiddenRecordFields, column.key);
+    }
+    return true;
+  });
+  const headerCells = columns.map((column) => `<th>${column.header}</th>`).join("");
+  const renderCells = (record: DefectRecord) =>
+    columns
+      .map((column) => {
+        if (column.check) {
+          const checked = record[column.key] ? "checked" : "";
+          return `<td class="checkbox"><input type="checkbox" ${checked} disabled /></td>`;
+        }
+        if (column.key === "remarks") {
+          return `<td>${(record.remarks || "").toUpperCase()}</td>`;
+        }
+        return `<td>${record[column.key] ?? ""}</td>`;
+      })
+      .join("");
 
   const printContent = `
     <!DOCTYPE html>
@@ -184,14 +225,7 @@ export const printDefectRecords = async (
               <table class="records-table">
                 <thead>
                   <tr>
-                    <th>TIME</th>
-                    <th>A/C</th>
-                    <th>STA</th>
-                    <th>DEFECT</th>
-                    <th>REMARK</th>
-                    <th>RST</th>
-                    <th>DLY</th>
-                    <th>OK</th>
+                    ${headerCells}
                   </tr>
                 </thead>
                 <tbody>
@@ -199,26 +233,7 @@ export const printDefectRecords = async (
                     .map(
                       (record) => `
                     <tr>
-                      <td>${record.time}</td>
-                      <td>${record.registration}</td>
-                      <td>${record.station}</td>
-                      <td>${record.defect}</td>
-                      <td>${(record.remarks || "").toUpperCase()}</td>
-                      <td class="checkbox">
-                        <input type="checkbox" ${
-                          record.rst ? "checked" : ""
-                        } disabled />
-                      </td>
-                      <td class="checkbox">
-                        <input type="checkbox" ${
-                          record.dly ? "checked" : ""
-                        } disabled />
-                      </td>
-                      <td class="checkbox">
-                        <input type="checkbox" ${
-                          record.ok ? "checked" : ""
-                        } disabled />
-                      </td>
+                      ${renderCells(record)}
                     </tr>
                   `
                     )

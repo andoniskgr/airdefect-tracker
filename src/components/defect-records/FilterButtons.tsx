@@ -63,6 +63,7 @@ export const FilterButtons = ({
 
   const handlePrint = async () => {
     await printDefectRecords(records, {
+      hiddenRecordFields: userData?.hiddenRecordFields,
       getUserCode: async () => {
         const userData = await getUserData();
         return userData?.userCode;

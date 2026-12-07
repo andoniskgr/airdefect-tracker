@@ -10,6 +10,10 @@ import { RegistrationContextMenu } from "./RegistrationContextMenu";
 import { printDefectRecords } from "@/utils/printDefectRecords";
 import { useAuth } from "@/context/AuthContext";
 import { isRecordActionVisible } from "@/utils/filterButtonLogic";
+import {
+  isRecordFieldVisible,
+  type HideableRecordField,
+} from "@/utils/recordFieldVisibility";
 import { toast } from "sonner";
 
 interface MobileRecordsTableProps {
@@ -47,6 +51,8 @@ export const MobileRecordsTable = ({
     userData?.hiddenRecordActions,
     "print"
   );
+  const showField = (field: HideableRecordField) =>
+    isRecordFieldVisible(userData?.hiddenRecordFields, field);
 
   const groupRecordsByDate = () => {
     const groups: { [key: string]: DefectRecord[] } = {};
@@ -99,6 +105,7 @@ export const MobileRecordsTable = ({
   const handlePrintRecord = async (record: DefectRecord) => {
     const opened = await printDefectRecords([record], {
       title: `Defect Record - ${record.registration || "Record"}`,
+      hiddenRecordFields: userData?.hiddenRecordFields,
       getUserCode: async () => {
         const data = await getUserData();
         return data?.userCode;
@@ -122,9 +129,9 @@ export const MobileRecordsTable = ({
     records.find((record) => record.id === historyRecordId) ?? null;
 
   const getRowColorClass = (record: DefectRecord) => {
-    if (record.nxs) return "bg-cyan-200 text-slate-800";
-    if (record.ok) return "bg-green-200 text-slate-800";
-    if (record.sl) return "bg-yellow-200 text-slate-800";
+    if (showField("nxs") && record.nxs) return "bg-cyan-200 text-slate-800";
+    if (showField("ok") && record.ok) return "bg-green-200 text-slate-800";
+    if (showField("sl") && record.sl) return "bg-yellow-200 text-slate-800";
     return "bg-white text-slate-800";
   };
 
@@ -171,9 +178,11 @@ export const MobileRecordsTable = ({
                     <div className="flex items-center justify-between">
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center space-x-3 mb-2">
-                          <span className="text-sm font-medium text-gray-900 bg-blue-100 px-2 py-1 rounded shadow-sm">
-                            {record.time}
-                          </span>
+                          {showField("time") && (
+                            <span className="text-sm font-medium text-gray-900 bg-blue-100 px-2 py-1 rounded shadow-sm">
+                              {record.time}
+                            </span>
+                          )}
                           <RegistrationContextMenu
                             onDefectServiceOrder={() =>
                               openServiceOrder(record.registration, "defect")

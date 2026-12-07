@@ -53,6 +53,12 @@ import {
   type RecordActionButton,
 } from "@/utils/filterButtonLogic";
 import {
+  describeHiddenRecordFields,
+  parseHiddenRecordFields,
+  withUpdatedHiddenFields,
+  type HideableRecordField,
+} from "@/utils/recordFieldVisibility";
+import {
   filterButtonErrorMessage,
   removeFilterButtonFromUsers,
   saveFilterButtonCatalog,
@@ -98,6 +104,9 @@ const FilterButtonAdmin = () => {
                 : undefined,
               hiddenRecordActions: parseHiddenRecordActions(
                 data.hiddenRecordActions
+              ),
+              hiddenRecordFields: parseHiddenRecordFields(
+                data.hiddenRecordFields
               ),
             };
           })
@@ -191,12 +200,16 @@ const FilterButtonAdmin = () => {
   const handleAccessSaved = (
     userId: string,
     allowedIds: string[] | null,
-    hiddenRecordActions: RecordActionButton[]
+    hiddenRecordActions: RecordActionButton[],
+    hiddenRecordFields: HideableRecordField[]
   ) => {
     setUsers((current) =>
       current.map((user) =>
         user.id === userId
-          ? withUpdatedButtonAccess(user, allowedIds, hiddenRecordActions)
+          ? withUpdatedHiddenFields(
+              withUpdatedButtonAccess(user, allowedIds, hiddenRecordActions),
+              hiddenRecordFields
+            )
           : user
       )
     );
@@ -355,10 +368,11 @@ const FilterButtonAdmin = () => {
 
         <Card className="bg-slate-800 border-slate-600">
           <CardHeader>
-            <CardTitle className="text-white">Filter buttons by user</CardTitle>
+            <CardTitle className="text-white">What each user sees</CardTitle>
             <CardDescription>
               Each user can keep every filter button, or a list you choose.
-              Excel and Print can be hidden on their own.
+              Excel, Print, checkboxes, and time fields can be hidden on their
+              own.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -395,6 +409,9 @@ const FilterButtonAdmin = () => {
                             <span className="text-xs text-slate-400">
                               {describeRecordActions(user.hiddenRecordActions)}
                             </span>
+                            <span className="text-xs text-slate-400">
+                              {describeHiddenRecordFields(user.hiddenRecordFields)}
+                            </span>
                             {Array.isArray(user.allowedFilterButtonIds) && (
                               <Badge
                                 variant="outline"
@@ -412,7 +429,7 @@ const FilterButtonAdmin = () => {
                             className="bg-white text-slate-800"
                             onClick={() => setAccessUser(user)}
                           >
-                            Edit buttons
+                            Edit access
                           </Button>
                         </TableCell>
                       </TableRow>

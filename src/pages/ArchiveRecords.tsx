@@ -214,6 +214,7 @@ const ArchiveRecords = () => {
 
     await printDefectRecords(recordsToShow, {
       title: `Archived Defect Records - ${format(new Date(selectedDate!), "dd/MM/yyyy")}`,
+      hiddenRecordFields: userData?.hiddenRecordFields,
       getUserCode: async () => {
         const userData = await getUserData();
         return userData?.userCode;

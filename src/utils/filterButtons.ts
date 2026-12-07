@@ -16,6 +16,7 @@ import {
   type FilterButtonConfig,
   type RecordActionButton,
 } from "@/utils/filterButtonLogic";
+import type { HideableRecordField } from "@/utils/recordFieldVisibility";
 
 export const FILTER_BUTTONS_DOC = "filterButtons";
 
@@ -92,7 +93,8 @@ export async function removeFilterButtonFromUsers(
 export async function saveUserFilterAccess(
   userId: string,
   allowedFilterButtonIds: string[] | null,
-  hiddenRecordActions: RecordActionButton[]
+  hiddenRecordActions: RecordActionButton[],
+  hiddenRecordFields: HideableRecordField[] = []
 ): Promise<void> {
   const userRef = doc(db, "users", userId);
   await updateDoc(userRef, {
@@ -100,6 +102,8 @@ export async function saveUserFilterAccess(
       allowedFilterButtonIds === null ? deleteField() : allowedFilterButtonIds,
     hiddenRecordActions:
       hiddenRecordActions.length === 0 ? deleteField() : hiddenRecordActions,
+    hiddenRecordFields:
+      hiddenRecordFields.length === 0 ? deleteField() : hiddenRecordFields,
   });
 }
 

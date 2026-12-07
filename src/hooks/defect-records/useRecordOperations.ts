@@ -4,6 +4,10 @@ import { deleteRecord, deleteRecordsByDate, deleteRecordsByDates, deleteAllRecor
 import { notifyDefectRecordChange } from "../../utils/defectNotifications";
 import { DefectRecord } from "../../components/defect-records/DefectRecord.types";
 import { trackFieldChanges, createInitialHistory } from "../../utils/historyUtils";
+import {
+  isRecordFieldVisible,
+  type HideableRecordField,
+} from "../../utils/recordFieldVisibility";
 import { Dispatch, SetStateAction, useEffect, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 
@@ -253,21 +257,41 @@ export const useRecordOperations = (
         return;
       }
       
-      // Update headers and column mapping to exactly match the specified format
-      const headers = [
-        "TIME", "A/C", "STAND", "REPORTED DEFECT", "ACTION TAKEN", "RESET", "DELAY", "OK"
+      const columns: {
+        header: string;
+        field?: HideableRecordField;
+        value: (record: DefectRecord) => string;
+      }[] = [
+        { header: "TIME", field: "time", value: (record) => record.time },
+        { header: "A/C", value: (record) => record.registration },
+        { header: "STAND", value: (record) => record.station },
+        { header: "REPORTED DEFECT", value: (record) => record.defect },
+        { header: "ACTION TAKEN", value: (record) => record.remarks },
+        {
+          header: "RESET",
+          field: "rst",
+          value: (record) => (record.rst ? "YES" : "NO"),
+        },
+        {
+          header: "DELAY",
+          field: "dly",
+          value: (record) => (record.dly ? "YES" : "NO"),
+        },
+        {
+          header: "OK",
+          field: "ok",
+          value: (record) => (record.ok ? "YES" : "NO"),
+        },
       ];
-      
-      const data = recordsToExport.map(record => [
-        record.time,                       // TIME
-        record.registration,               // A/C
-        record.station,                    // STAND
-        record.defect,                     // REPORTED DEFECT
-        record.remarks,                    // ACTION TAKEN
-        record.rst ? "YES" : "NO",         // RESET
-        record.dly ? "YES" : "NO",         // DELAY (corrected to use dly field)
-        record.ok ? "YES" : "NO"           // OK
-      ]);
+      const visibleColumns = columns.filter(
+        (column) =>
+          !column.field ||
+          isRecordFieldVisible(userData?.hiddenRecordFields, column.field)
+      );
+      const headers = visibleColumns.map((column) => column.header);
+      const data = recordsToExport.map((record) =>
+        visibleColumns.map((column) => column.value(record))
+      );
       
       let csvContent = headers.join(',') + '\n';
       data.forEach(row => {

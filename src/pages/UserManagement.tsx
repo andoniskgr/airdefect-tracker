@@ -85,6 +85,11 @@ import {
   withUpdatedButtonAccess,
   type RecordActionButton,
 } from "@/utils/filterButtonLogic";
+import {
+  describeHiddenRecordFields,
+  withUpdatedHiddenFields,
+  type HideableRecordField,
+} from "@/utils/recordFieldVisibility";
 
 interface User {
   id: string;
@@ -102,6 +107,7 @@ interface User {
   roleChangedBy?: string | null;
   allowedFilterButtonIds?: string[] | null;
   hiddenRecordActions?: ("excel" | "print")[];
+  hiddenRecordFields?: HideableRecordField[];
 }
 
 const UserManagement = () => {
@@ -611,6 +617,12 @@ const UserManagement = () => {
                                 {describeRecordActions(user.hiddenRecordActions)}
                               </span>
                             )}
+                            {describeHiddenRecordFields(user.hiddenRecordFields) !==
+                              "All checkboxes and time fields shown" && (
+                              <span className="text-xs text-amber-800">
+                                {describeHiddenRecordFields(user.hiddenRecordFields)}
+                              </span>
+                            )}
                           </div>
                         </TableCell>
                         <TableCell className="text-slate-300">
@@ -629,7 +641,7 @@ const UserManagement = () => {
                               }}
                             >
                               <SlidersHorizontal className="w-4 h-4 mr-1" />
-                              Filters
+                              Access
                             </Button>
                             {/* Pending user actions */}
                             {user.status === "pending" && (
@@ -1048,15 +1060,19 @@ const UserManagement = () => {
           onSaved={(
             userId,
             allowedIds,
-            hiddenRecordActions: RecordActionButton[]
+            hiddenRecordActions: RecordActionButton[],
+            hiddenRecordFields: HideableRecordField[]
           ) => {
             setUsers((current) =>
               current.map((user) =>
                 user.id === userId
-                  ? withUpdatedButtonAccess(
-                      user,
-                      allowedIds,
-                      hiddenRecordActions
+                  ? withUpdatedHiddenFields(
+                      withUpdatedButtonAccess(
+                        user,
+                        allowedIds,
+                        hiddenRecordActions
+                      ),
+                      hiddenRecordFields
                     )
                   : user
               )

@@ -16,22 +16,27 @@ const versionPath = path.join(__dirname, "../src/version.json");
 // Read current version
 const versionData = JSON.parse(fs.readFileSync(versionPath, "utf8"));
 
-// Parse version number
-const [major, minor, patch] = versionData.version.split(".").map(Number);
+// Parse version number. Two-part versions (1.56) bump the last number.
+const parts = versionData.version.split(".").map(Number);
+const [major, minor, patch] = parts;
 
 let newVersion;
 
 // Increment based on version type
 switch (versionType) {
   case "major":
-    newVersion = `${major + 1}.0.0`;
+    newVersion = parts.length < 3 ? `${major + 1}.0` : `${major + 1}.0.0`;
     break;
   case "minor":
-    newVersion = `${major}.${minor + 1}.0`;
+    newVersion =
+      parts.length < 3 ? `${major}.${minor + 1}` : `${major}.${minor + 1}.0`;
     break;
   case "patch":
   default:
-    newVersion = `${major}.${minor}.${patch + 1}`;
+    newVersion =
+      parts.length < 3
+        ? `${major}.${minor + 1}`
+        : `${major}.${minor}.${patch + 1}`;
     break;
 }
 
