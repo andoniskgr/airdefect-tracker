@@ -6,7 +6,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -196,7 +195,14 @@ export const TimelineModal = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[85vh] flex-col overflow-hidden sm:max-w-2xl">
+      <DialogContent
+        className={
+          canEdit
+            ? "flex max-h-[85vh] w-full flex-col gap-4 overflow-hidden sm:max-w-2xl"
+            : "flex max-h-[85vh] w-full flex-col gap-4 overflow-y-auto sm:max-w-2xl"
+        }
+      >
+        <div className="min-h-0 shrink space-y-3 overflow-y-auto overscroll-contain pr-3">
         <DialogHeader className="space-y-2 pr-8">
           <DialogTitle className="text-xl uppercase">
             Timeline — {record.registration || "Record"}
@@ -243,7 +249,6 @@ export const TimelineModal = ({
           </div>
         )}
 
-        <ScrollArea className="h-[min(50vh,420px)] min-h-[280px] shrink-0 pr-4">
           {items.length === 0 ? (
             <div className="py-8 text-center text-gray-500">
               <Clock className="mx-auto mb-3 h-10 w-10 text-gray-300" />
@@ -349,10 +354,10 @@ export const TimelineModal = ({
               ))}
             </ol>
           )}
-        </ScrollArea>
+        </div>
 
         {canEdit && (
-          <div className="space-y-2 border-t pt-4">
+          <div className="shrink-0 space-y-2 border-t pt-4">
             <p className="text-sm font-semibold uppercase text-slate-800">
               Add entry
             </p>
