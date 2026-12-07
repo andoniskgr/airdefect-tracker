@@ -25,6 +25,7 @@ import {
   sortTimeline,
   toDatetimeLocalValue,
 } from "@/utils/timeline";
+import { isRecordActionVisible } from "@/utils/filterButtonLogic";
 
 interface TimelineModalProps {
   isOpen: boolean;
@@ -50,6 +51,10 @@ export const TimelineModal = ({
 }: TimelineModalProps) => {
   const { currentUser, userData } = useAuth();
   const canEdit = canEditProp ?? userData?.role === "admin";
+  const showPrint = isRecordActionVisible(
+    userData?.hiddenRecordActions,
+    "print"
+  );
   const actor = userData?.userCode || currentUser?.email || "Unknown";
 
   const [entries, setEntries] = useState<TimelineEntry[]>([]);
@@ -210,18 +215,20 @@ export const TimelineModal = ({
               ? "Add, edit, or remove events. Only an administrator can change this timeline."
               : "View only. Only an administrator can edit this timeline."}
           </DialogDescription>
-          <div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handlePrint}
-              className="flex items-center gap-2"
-            >
-              <Printer className="h-4 w-4" />
-              Print
-            </Button>
-          </div>
+          {showPrint && (
+            <div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handlePrint}
+                className="flex items-center gap-2"
+              >
+                <Printer className="h-4 w-4" />
+                Print
+              </Button>
+            </div>
+          )}
         </DialogHeader>
 
         <div className="rounded-md bg-slate-100 px-3 py-2 text-sm text-slate-800">

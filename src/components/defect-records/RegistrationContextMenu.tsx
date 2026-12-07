@@ -17,6 +17,7 @@ interface RegistrationContextMenuProps {
   onMelServiceOrder: () => void;
   onTimeline: () => void;
   onPrint: () => void;
+  showPrint?: boolean;
   onHistory: () => void;
   onManagerial: () => void;
 }
@@ -27,6 +28,7 @@ export const RegistrationContextMenu = ({
   onMelServiceOrder,
   onTimeline,
   onPrint,
+  showPrint = true,
   onHistory,
   onManagerial,
 }: RegistrationContextMenuProps) => {
@@ -54,11 +56,15 @@ export const RegistrationContextMenu = ({
           <History className="mr-2 h-4 w-4" />
           History
         </ContextMenuItem>
-        <ContextMenuSeparator />
-        <ContextMenuItem onSelect={onPrint}>
-          <Printer className="mr-2 h-4 w-4" />
-          Print
-        </ContextMenuItem>
+        {showPrint && (
+          <>
+            <ContextMenuSeparator />
+            <ContextMenuItem onSelect={onPrint}>
+              <Printer className="mr-2 h-4 w-4" />
+              Print
+            </ContextMenuItem>
+          </>
+        )}
         <ContextMenuItem onSelect={onManagerial}>
           <Settings className="mr-2 h-4 w-4" />
           Managerial

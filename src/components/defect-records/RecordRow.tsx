@@ -24,6 +24,7 @@ import { useState, useRef, useEffect } from "react";
 import { getUserByEmail } from "@/utils/firebaseDB";
 import { useAuth } from "@/context/AuthContext";
 import { printDefectRecords } from "@/utils/printDefectRecords";
+import { isRecordActionVisible } from "@/utils/filterButtonLogic";
 
 interface RecordRowProps {
   record: DefectRecord;
@@ -52,7 +53,11 @@ export const RecordRow = ({
   const [isSaving, setIsSaving] = useState(false);
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
   const [isTimelineModalOpen, setIsTimelineModalOpen] = useState(false);
-  const { getUserData } = useAuth();
+  const { getUserData, userData } = useAuth();
+  const showPrint = isRecordActionVisible(
+    userData?.hiddenRecordActions,
+    "print"
+  );
   const [creatorInfo, setCreatorInfo] = useState<string>("");
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const defectTextareaRef = useRef<HTMLTextAreaElement>(null);
@@ -722,6 +727,7 @@ export const RecordRow = ({
             onPrint={() => {
               void handlePrintRecord();
             }}
+            showPrint={showPrint}
             onHistory={handleHistory}
             onManagerial={handleManagerial}
           >

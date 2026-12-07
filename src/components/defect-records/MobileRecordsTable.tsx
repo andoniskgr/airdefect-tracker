@@ -9,6 +9,7 @@ import { TimelineModal } from "./TimelineModal";
 import { RegistrationContextMenu } from "./RegistrationContextMenu";
 import { printDefectRecords } from "@/utils/printDefectRecords";
 import { useAuth } from "@/context/AuthContext";
+import { isRecordActionVisible } from "@/utils/filterButtonLogic";
 import { toast } from "sonner";
 
 interface MobileRecordsTableProps {
@@ -41,7 +42,11 @@ export const MobileRecordsTable = ({
   const [timelineRecordId, setTimelineRecordId] = useState<string | null>(null);
   const [historyRecordId, setHistoryRecordId] = useState<string | null>(null);
   const isMobile = useIsMobile();
-  const { getUserData } = useAuth();
+  const { getUserData, userData } = useAuth();
+  const showPrint = isRecordActionVisible(
+    userData?.hiddenRecordActions,
+    "print"
+  );
 
   const groupRecordsByDate = () => {
     const groups: { [key: string]: DefectRecord[] } = {};
@@ -180,6 +185,7 @@ export const MobileRecordsTable = ({
                             onPrint={() => {
                               void handlePrintRecord(record);
                             }}
+                            showPrint={showPrint}
                             onHistory={() => setHistoryRecordId(record.id)}
                             onManagerial={() =>
                               toast.info("Managerial functionality coming soon!")
