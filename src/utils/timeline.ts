@@ -1,6 +1,7 @@
 import { format } from "date-fns";
 import {
   DefectRecord,
+  RecordHistoryEntry,
   TimelineEntry,
 } from "../components/defect-records/DefectRecord.types";
 
@@ -49,6 +50,107 @@ export function sortTimeline(
   });
 }
 
+const FIELD_LABELS: Record<string, string> = {
+  date: "Date",
+  time: "Time",
+  registration: "Registration",
+  station: "Station",
+  defect: "Defect",
+  remarks: "Remarks",
+  eta: "ETA",
+  std: "STD",
+  upd: "UPD",
+  nxs: "NXS",
+  rst: "RST",
+  dly: "DLY",
+  sl: "SL",
+  ok: "OK",
+  pln: "PLN",
+  isPublic: "Visibility",
+  status: "Status",
+};
+
+export function fieldLabel(field: string): string {
+  if (FIELD_LABELS[field]) return FIELD_LABELS[field];
+  const spaced = field.replace(/([A-Z])/g, " $1").trim();
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
+export function formatHistoryValue(field: string, value: unknown): string {
+  if (field === "isPublic") {
+    if (value === true) return "Public";
+    if (value === false) return "Private";
+  }
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (value === "" || value === null || value === undefined) return "Empty";
+  return String(value);
+}
+
+export function describeHistoryChange(entry: RecordHistoryEntry): string {
+  const label = fieldLabel(entry.field);
+  const next = formatHistoryValue(entry.field, entry.newValue);
+  const previous = formatHistoryValue(entry.field, entry.oldValue);
+  if (entry.changeType === "create") return `Set ${label} to ${next}`;
+  if (entry.changeType === "delete") return `Cleared ${label} (was ${previous})`;
+  return `Changed ${label} from ${previous} to ${next}`;
+}
+
+export type RecordTimelineItem =
+  | {
+      kind: "note";
+      id: string;
+      at: string;
+      who: string;
+      text: string;
+      entry: TimelineEntry;
+    }
+  | {
+      kind: "change";
+      id: string;
+      at: string;
+      who: string;
+      text: string;
+    };
+
+function eventTime(value: string): number {
+  const time = new Date(value).getTime();
+  return Number.isNaN(time) ? Number.POSITIVE_INFINITY : time;
+}
+
+/** Notes and every stored field change, oldest first. */
+export function buildRecordTimeline(
+  record: Pick<DefectRecord, "timeline" | "history">
+): RecordTimelineItem[] {
+  const notes: RecordTimelineItem[] = sortTimeline(record.timeline).map(
+    (entry) => ({
+      kind: "note",
+      id: entry.id,
+      at: entry.occurredAt,
+      who: entry.createdBy || "Unknown",
+      text: entry.note,
+      entry,
+    })
+  );
+  const changes: RecordTimelineItem[] = (
+    Array.isArray(record.history) ? record.history : []
+  )
+    .filter((entry) => entry && entry.changedAt)
+    .map((entry) => ({
+      kind: "change" as const,
+      id: entry.id,
+      at: entry.changedAt,
+      who: entry.changedBy || "Unknown",
+      text: describeHistoryChange(entry),
+    }));
+
+  return [...notes, ...changes].sort((a, b) => {
+    const diff = eventTime(a.at) - eventTime(b.at);
+    if (diff !== 0) return diff;
+    if (a.kind !== b.kind) return a.kind === "change" ? -1 : 1;
+    return a.id.localeCompare(b.id);
+  });
+}
+
 function formatWhen(value: string, pattern: string): string {
   if (!value) return "";
   const date = new Date(value);
@@ -62,22 +164,25 @@ export function buildTimelinePrintDocument(options: {
   printedBy: string;
 }): string {
   const { record, printedBy } = options;
-  const ordered = sortTimeline(options.entries);
+  const ordered = buildRecordTimeline({
+    timeline: options.entries,
+    history: record.history,
+  });
   const registration = escapeHtml(record.registration || "Record");
   const entriesHtml =
     ordered.length === 0
       ? `<p class="empty">No timeline entries.</p>`
       : `<ol class="timeline">${ordered
-          .map((entry) => {
-            const when = escapeHtml(
-              formatWhen(entry.occurredAt, "dd/MM/yyyy HH:mm")
-            );
-            const note = escapeHtml(entry.note || "");
-            const author = escapeHtml(entry.createdBy || "Unknown");
-            const edited = entry.updatedAt
-              ? `<div class="meta">Edited by ${escapeHtml(entry.updatedBy || author)} on ${escapeHtml(formatWhen(entry.updatedAt, "dd/MM/yyyy HH:mm"))}</div>`
-              : "";
-            return `<li><div class="when">${when}</div><div class="note">${note}</div><div class="meta">${author}</div>${edited}</li>`;
+          .map((item) => {
+            const when = escapeHtml(formatWhen(item.at, "dd/MM/yyyy HH:mm"));
+            const text = escapeHtml(item.text || "");
+            const who = escapeHtml(item.who || "Unknown");
+            const edited =
+              item.kind === "note" && item.entry.updatedAt
+                ? `<div class="meta">Edited by ${escapeHtml(item.entry.updatedBy || who)} on ${escapeHtml(formatWhen(item.entry.updatedAt, "dd/MM/yyyy HH:mm"))}</div>`
+                : "";
+            const label = item.kind === "change" ? "Change" : "Note";
+            return `<li><div class="when">${when}</div><div class="kind">${label}</div><div class="note">${text}</div><div class="meta">By ${who}</div>${edited}</li>`;
           })
           .join("")}</ol>`;
 

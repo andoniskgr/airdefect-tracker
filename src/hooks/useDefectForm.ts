@@ -6,8 +6,11 @@ import { notifyDefectRecordChange } from "../utils/defectNotifications";
 import { createInitialHistory, trackFieldChanges } from "../utils/historyUtils";
 import { format } from "date-fns";
 import { toast } from "sonner";
+import { useAuth } from "../context/AuthContext";
 
 export const useDefectForm = (currentUserEmail: string | null | undefined) => {
+  const { userData } = useAuth();
+  const changedBy = userData?.userCode || currentUserEmail || "unknown";
   const defaultFormData = {
     date: format(new Date(), 'yyyy-MM-dd'),
     time: format(new Date(), 'HH:mm'),
@@ -57,7 +60,7 @@ export const useDefectForm = (currentUserEmail: string | null | undefined) => {
       } as DefectRecord;
 
       // Create initial history for the new record
-      newRecord.history = createInitialHistory(newRecord, userEmail);
+      newRecord.history = createInitialHistory(newRecord, changedBy);
       
       const id = await saveRecord(newRecord);
       notifyDefectRecordChange({ ...newRecord, id }, id, "created");
@@ -93,7 +96,7 @@ export const useDefectForm = (currentUserEmail: string | null | undefined) => {
       };
       
       // Track changes by comparing original record with updated record
-      const changes = trackFieldChanges(originalRecord, updatedRecord, userEmail);
+      const changes = trackFieldChanges(originalRecord, updatedRecord, changedBy);
       if (changes.length > 0) {
         updatedRecord.history = [...(originalRecord.history || []), ...changes];
       }
