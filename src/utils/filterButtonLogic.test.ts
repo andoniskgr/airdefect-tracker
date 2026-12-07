@@ -5,7 +5,9 @@ import {
   DEFAULT_FILTER_BUTTONS,
   buttonsForUser,
   buildFilterRole,
+  describeRecordActions,
   describeUserFilterAccess,
+  isRecordActionVisible,
   matchesFilterButton,
   moveFilterButton,
   parseFilterButtonCatalog,
@@ -14,6 +16,7 @@ import {
   removeFilterButton,
   upsertFilterButton,
   validateFilterButtonDraft,
+  withUpdatedButtonAccess,
 } from "./filterButtonLogic.ts";
 
 const record = (fields: Partial<DefectRecord>): DefectRecord =>
@@ -175,4 +178,27 @@ test("a saved catalog drops broken buttons and keeps an explicit empty list", ()
   const corrupt = parseFilterButtonCatalog({ buttons: [{ id: "x" }] });
   assert.equal(corrupt.recognized, false);
   assert.equal(corrupt.buttons.length, DEFAULT_FILTER_BUTTONS.length);
+});
+
+test("excel and print stay visible until an admin hides one", () => {
+  assert.equal(isRecordActionVisible(undefined, "excel"), true);
+  assert.equal(isRecordActionVisible(undefined, "print"), true);
+  assert.equal(isRecordActionVisible(["excel"], "excel"), false);
+  assert.equal(isRecordActionVisible(["excel"], "print"), true);
+  assert.equal(isRecordActionVisible(["print", "other"], "print"), false);
+  assert.equal(isRecordActionVisible(["excel", "print"], "excel"), false);
+  assert.equal(describeRecordActions(["print"]), "Excel only");
+  assert.equal(describeRecordActions(["excel", "print"]), "Excel and Print hidden");
+
+  const updated = withUpdatedButtonAccess(
+    {
+      id: "u",
+      allowedFilterButtonIds: ["pending"],
+      hiddenRecordActions: ["excel"],
+    },
+    null,
+    []
+  );
+  assert.equal("allowedFilterButtonIds" in updated, false);
+  assert.equal("hiddenRecordActions" in updated, false);
 });
