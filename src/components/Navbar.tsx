@@ -12,6 +12,7 @@ import {
   FileText,
   Bell,
   Archive,
+  SlidersHorizontal,
 } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
@@ -109,13 +110,22 @@ const Navbar = () => {
             <div className="flex items-center gap-4">
               {/* Admin Links */}
               {userData?.role === "admin" && (
-                <Link
-                  to="/user-management"
-                  className="flex items-center gap-2 text-purple-600 hover:text-purple-800 transition-colors"
-                >
-                  <Users className="h-4 w-4" />
-                  <span>Users</span>
-                </Link>
+                <>
+                  <Link
+                    to="/user-management"
+                    className="flex items-center gap-2 text-purple-600 hover:text-purple-800 transition-colors"
+                  >
+                    <Users className="h-4 w-4" />
+                    <span>Users</span>
+                  </Link>
+                  <Link
+                    to="/filter-buttons"
+                    className="flex items-center gap-2 text-purple-600 hover:text-purple-800 transition-colors"
+                  >
+                    <SlidersHorizontal className="h-4 w-4" />
+                    <span>Filters</span>
+                  </Link>
+                </>
               )}
 
               <Link
@@ -172,14 +182,24 @@ const Navbar = () => {
 
             {/* Admin Links */}
             {userData?.role === "admin" && (
-              <Link
-                to="/user-management"
-                className="flex items-center gap-3 text-purple-600 hover:text-purple-800 transition-colors py-2"
-                onClick={() => setIsMobileMenuOpen(false)}
-              >
-                <Users className="h-5 w-5" />
-                <span className="text-base">User Management</span>
-              </Link>
+              <>
+                <Link
+                  to="/user-management"
+                  className="flex items-center gap-3 text-purple-600 hover:text-purple-800 transition-colors py-2"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                >
+                  <Users className="h-5 w-5" />
+                  <span className="text-base">User Management</span>
+                </Link>
+                <Link
+                  to="/filter-buttons"
+                  className="flex items-center gap-3 text-purple-600 hover:text-purple-800 transition-colors py-2"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                >
+                  <SlidersHorizontal className="h-5 w-5" />
+                  <span className="text-base">Filter Buttons</span>
+                </Link>
+              </>
             )}
 
             <Link

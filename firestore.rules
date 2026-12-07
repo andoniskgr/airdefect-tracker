@@ -3,8 +3,15 @@ service cloud.firestore {
   match /databases/{database}/documents {
     // Users collection - allow queries for login purposes and user management
     match /users/{userId} {
-      // Allow read/write for own data
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      // A user can read their own profile, and can update it, but cannot
+      // change which filter buttons an administrator assigned to them.
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow create: if request.auth != null && request.auth.uid == userId
+        && !request.resource.data.keys().hasAny(['allowedFilterButtonIds']);
+      allow update: if request.auth != null && request.auth.uid == userId
+        && !request.resource.data.diff(resource.data).affectedKeys()
+          .hasAny(['allowedFilterButtonIds']);
+      allow delete: if request.auth != null && request.auth.uid == userId;
       
       // Allow admins to read/write all user data
       allow read, write: if request.auth != null && 
@@ -50,6 +57,13 @@ service cloud.firestore {
       allow read: if request.auth != null;
     }
     
+    // Filter button catalog. Signed-in users can read it. Only admins can change it.
+    match /settings/filterButtons {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
     // Aircraft collection - admin-only write access, all authenticated users can read
     match /aircraft/{aircraftId} {
       // Allow all authenticated users to read aircraft data

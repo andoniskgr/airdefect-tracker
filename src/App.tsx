@@ -19,6 +19,7 @@ import ArchiveRecords from "./pages/ArchiveRecords";
 import InternalNotices from "./pages/InternalNotices";
 import UserProfile from "./pages/UserProfile";
 import UserManagement from "./pages/UserManagement";
+import FilterButtonAdmin from "./pages/FilterButtonAdmin";
 import AdminSetup from "./pages/AdminSetup";
 import TestPage from "./pages/TestPage";
 import ErrorBoundary from "./components/ErrorBoundary";
@@ -92,6 +93,14 @@ const App = () => {
                       element={
                         <ProtectedRoute>
                           <UserManagement />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="/filter-buttons"
+                      element={
+                        <ProtectedRoute>
+                          <FilterButtonAdmin />
                         </ProtectedRoute>
                       }
                     />
