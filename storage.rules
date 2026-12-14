@@ -1,0 +1,13 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /outlook-templates/{fileName} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+        && fileName.matches('.*\\.oft')
+        && request.resource.size > 0
+        && request.resource.size <= 8 * 1024 * 1024;
+      allow delete: if request.auth != null;
+    }
+  }
+}

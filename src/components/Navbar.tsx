@@ -17,6 +17,7 @@ import {
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { getVersionString } from "@/utils/version";
+import OutlookTemplatesMenu from "@/components/OutlookTemplatesMenu";
 
 const Navbar = () => {
   const { currentUser, userData, logout } = useAuth();
@@ -84,6 +85,7 @@ const Navbar = () => {
                 <Settings className="h-4 w-4" />
                 <span>Admin Aircraft</span>
               </Link>
+              <OutlookTemplatesMenu />
             </div>
           )}
         </div>
@@ -179,6 +181,7 @@ const Navbar = () => {
               <Bell className="h-5 w-5" />
               <span className="text-base">Notes</span>
             </a>
+            <OutlookTemplatesMenu variant="mobile" />
 
             {/* Admin Links */}
             {userData?.role === "admin" && (
