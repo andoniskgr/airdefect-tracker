@@ -3,6 +3,17 @@ import { ChevronDown, Mail, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { buttonVariants } from "@/components/ui/button";
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -43,10 +54,13 @@ function uploadErrorMessage(error: unknown, fileName: string): string {
 const OutlookTemplatesMenu = ({ variant = "nav" }: OutlookTemplatesMenuProps) => {
   const { currentUser, userData } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [templates, setTemplates] = useState<OutlookTemplate[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<OutlookTemplate | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (!currentUser) {
@@ -86,15 +100,20 @@ const OutlookTemplatesMenu = ({ variant = "nav" }: OutlookTemplatesMenuProps) =>
     }
   };
 
-  const handleDelete = async (template: OutlookTemplate) => {
-    if (!window.confirm(`Remove ${template.name}?`)) {
+  const confirmDelete = async () => {
+    if (!pendingDelete) {
       return;
     }
+    const template = pendingDelete;
+    setDeleting(true);
     try {
       await deleteOutlookTemplate(template);
       toast.success(`Removed ${template.name}.`);
+      setPendingDelete(null);
     } catch {
       toast.error(`Could not remove ${template.name}.`);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -135,7 +154,7 @@ const OutlookTemplatesMenu = ({ variant = "nav" }: OutlookTemplatesMenuProps) =>
           void handleFiles(event.target.files);
         }}
       />
-      <DropdownMenu>
+      <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
         <DropdownMenuTrigger
           className={cn(
             "flex items-center text-blue-600 outline-none transition-colors hover:text-blue-800",
@@ -158,37 +177,31 @@ const OutlookTemplatesMenu = ({ variant = "nav" }: OutlookTemplatesMenuProps) =>
             <DropdownMenuItem disabled>No templates yet</DropdownMenuItem>
           ) : null}
           {templates.map((template) => (
-            <DropdownMenuItem
-              key={template.id}
-              className="gap-2"
-              onSelect={() => {
-                void handleOpen(template);
-              }}
-            >
-              <Mail className="h-4 w-4 shrink-0" />
-              <span className="min-w-0 flex-1 truncate">{template.name}</span>
-              <span
-                role="button"
-                tabIndex={0}
-                aria-label={`Remove ${template.name}`}
-                className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                onPointerDown={(event) => event.stopPropagation()}
-                onClick={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  void handleDelete(template);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    void handleDelete(template);
-                  }
+            <div key={template.id} className="flex items-center gap-1 rounded-sm pr-1 hover:bg-accent">
+              <button
+                type="button"
+                className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-sm outline-none"
+                onClick={() => {
+                  setMenuOpen(false);
+                  void handleOpen(template);
                 }}
               >
-                <Trash2 className="h-3.5 w-3.5" />
-              </span>
-            </DropdownMenuItem>
+                <Mail className="h-4 w-4 shrink-0" />
+                <span className="truncate">{template.name}</span>
+              </button>
+              <button
+                type="button"
+                aria-label={`Delete ${template.name}`}
+                title={`Delete ${template.name}`}
+                className="rounded p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setPendingDelete(template);
+                }}
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
           ))}
           <DropdownMenuSeparator />
           <DropdownMenuItem
@@ -203,6 +216,36 @@ const OutlookTemplatesMenu = ({ variant = "nav" }: OutlookTemplatesMenuProps) =>
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      <AlertDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open && !deleting) {
+            setPendingDelete(null);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete {pendingDelete?.name}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This removes only this template. The other templates stay in the list.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className={buttonVariants({ variant: "destructive" })}
+              disabled={deleting}
+              onClick={(event) => {
+                event.preventDefault();
+                void confirmDelete();
+              }}
+            >
+              {deleting ? "Deleting…" : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 };
