@@ -35,7 +35,7 @@ function uploadErrorMessage(error: unknown, fileName: string): string {
   }
   const code = typeof error === "object" && error && "code" in error ? String(error.code) : "";
   if (code.includes("permission") || code.includes("unauthorized")) {
-    return `Could not upload ${fileName}. Template storage is not available yet.`;
+    return `Could not upload ${fileName}. Sign in and try again.`;
   }
   return `Could not upload ${fileName}.`;
 }

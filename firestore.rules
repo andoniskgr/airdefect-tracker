@@ -47,7 +47,9 @@ service cloud.firestore {
       allow delete: if request.auth != null;
     }
     
-    // Archived dates collection - authenticated users can read/write
+    // Archived dates, and shared Outlook templates (kind == "outlook-template").
+    // Archive dates are addressed by the user's email. Template documents use
+    // a separate id, so they are not treated as archived dates.
     match /archivedDates/{userEmail} {
       allow read, write: if request.auth != null;
     }

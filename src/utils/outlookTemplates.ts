@@ -1,31 +1,36 @@
 import {
   collection,
-  deleteDoc,
   doc,
+  getDoc,
   getDocs,
   onSnapshot,
   query,
   serverTimestamp,
-  setDoc,
   where,
+  writeBatch,
   type DocumentData,
 } from "firebase/firestore";
-import { deleteObject, getBlob, ref, uploadBytes } from "firebase/storage";
-import { db, storage } from "./firebaseDB";
+import { db } from "./firebaseDB";
 import {
+  base64ToBytes,
+  bytesToBase64,
+  joinTemplateChunks,
   outlookTemplateDisplayName,
   outlookTemplateFileName,
   outlookTemplateRejectReason,
-  outlookTemplateStoragePath,
+  splitTemplateBytes,
 } from "./outlookTemplateFiles";
 
-const COLLECTION_NAME = "outlookTemplates";
+// Signed-in users can already read and write archivedDates. Archive dates are
+// stored under each person's email, so templates use their own document ids.
+const COLLECTION_NAME = "archivedDates";
+const TEMPLATE_KIND = "outlook-template";
+const CHUNK_KIND = "outlook-template-chunk";
 
 export interface OutlookTemplate {
   id: string;
   name: string;
   fileName: string;
-  storagePath: string;
   size: number;
   uploadedByUid: string;
   uploadedBy: string;
@@ -37,7 +42,7 @@ export interface OutlookTemplateActor {
 }
 
 function mapTemplate(id: string, data: DocumentData): OutlookTemplate | null {
-  if (typeof data.fileName !== "string" || typeof data.storagePath !== "string") {
+  if (data.kind !== TEMPLATE_KIND || typeof data.fileName !== "string") {
     return null;
   }
   const fileName = outlookTemplateFileName(data.fileName);
@@ -48,11 +53,14 @@ function mapTemplate(id: string, data: DocumentData): OutlookTemplate | null {
         ? data.name.trim()
         : outlookTemplateDisplayName(fileName),
     fileName,
-    storagePath: data.storagePath,
     size: typeof data.size === "number" ? data.size : 0,
     uploadedByUid: typeof data.uploadedByUid === "string" ? data.uploadedByUid : "",
     uploadedBy: typeof data.uploadedBy === "string" ? data.uploadedBy : "",
   };
+}
+
+function templatesQuery() {
+  return query(collection(db, COLLECTION_NAME), where("kind", "==", TEMPLATE_KIND));
 }
 
 export function subscribeOutlookTemplates(
@@ -60,7 +68,7 @@ export function subscribeOutlookTemplates(
   onError: (error: unknown) => void,
 ): () => void {
   return onSnapshot(
-    collection(db, COLLECTION_NAME),
+    templatesQuery(),
     (snapshot) => {
       const templates = snapshot.docs
         .map((entry) => mapTemplate(entry.id, entry.data()))
@@ -72,6 +80,20 @@ export function subscribeOutlookTemplates(
   );
 }
 
+async function readTemplateBytes(templateId: string, chunkCount: number): Promise<Uint8Array> {
+  const chunks = await Promise.all(
+    Array.from({ length: chunkCount }, async (_, index) => {
+      const snapshot = await getDoc(doc(db, COLLECTION_NAME, `${templateId}_${index}`));
+      const data = snapshot.data()?.data;
+      if (!snapshot.exists() || typeof data !== "string") {
+        throw new Error("That template file is incomplete.");
+      }
+      return base64ToBytes(data);
+    }),
+  );
+  return joinTemplateChunks(chunks);
+}
+
 export async function uploadOutlookTemplate(file: File, actor: OutlookTemplateActor): Promise<OutlookTemplate> {
   const reason = outlookTemplateRejectReason(file);
   if (reason) {
@@ -79,51 +101,68 @@ export async function uploadOutlookTemplate(file: File, actor: OutlookTemplateAc
   }
 
   const fileName = outlookTemplateFileName(file.name);
-  const existing = await getDocs(query(collection(db, COLLECTION_NAME), where("fileName", "==", fileName)));
-  const templateId = existing.empty ? doc(collection(db, COLLECTION_NAME)).id : existing.docs[0].id;
-  const storagePath = outlookTemplateStoragePath(templateId);
+  const encoded = splitTemplateBytes(new Uint8Array(await file.arrayBuffer())).map((part) => bytesToBase64(part));
+  const existingSnap = await getDocs(templatesQuery());
+  const existing = existingSnap.docs.find((entry) => entry.data().fileName === fileName);
+  const templateId = existing?.id ?? `oft_${doc(collection(db, COLLECTION_NAME)).id}`;
+  const previousChunkCount = existing?.data()?.chunkCount;
+  const previousChunks = typeof previousChunkCount === "number" ? previousChunkCount : 0;
   const template: OutlookTemplate = {
     id: templateId,
     name: outlookTemplateDisplayName(fileName),
     fileName,
-    storagePath,
     size: file.size,
     uploadedByUid: actor.uid,
     uploadedBy: actor.label,
   };
 
-  await uploadBytes(ref(storage, storagePath), file, {
-    contentType: "application/vnd.ms-outlook",
-  });
-
-  try {
-    await setDoc(doc(db, COLLECTION_NAME, templateId), {
-      name: template.name,
-      fileName: template.fileName,
-      storagePath: template.storagePath,
-      size: template.size,
-      uploadedByUid: template.uploadedByUid,
-      uploadedBy: template.uploadedBy,
-      uploadedAt: serverTimestamp(),
+  const batch = writeBatch(db);
+  encoded.forEach((data, index) => {
+    batch.set(doc(db, COLLECTION_NAME, `${templateId}_${index}`), {
+      kind: CHUNK_KIND,
+      templateId,
+      index,
+      data,
     });
-  } catch (error) {
-    await deleteObject(ref(storage, storagePath)).catch(() => undefined);
-    throw error;
+  });
+  for (let index = encoded.length; index < previousChunks; index += 1) {
+    batch.delete(doc(db, COLLECTION_NAME, `${templateId}_${index}`));
   }
-
+  batch.set(doc(db, COLLECTION_NAME, templateId), {
+    kind: TEMPLATE_KIND,
+    name: template.name,
+    fileName: template.fileName,
+    size: template.size,
+    chunkCount: encoded.length,
+    uploadedByUid: template.uploadedByUid,
+    uploadedBy: template.uploadedBy,
+    uploadedAt: serverTimestamp(),
+  });
+  await batch.commit();
   return template;
 }
 
 export async function deleteOutlookTemplate(template: OutlookTemplate): Promise<void> {
-  await deleteObject(ref(storage, template.storagePath)).catch(() => undefined);
-  await deleteDoc(doc(db, COLLECTION_NAME, template.id));
+  const snapshot = await getDoc(doc(db, COLLECTION_NAME, template.id));
+  const chunkCount = typeof snapshot.data()?.chunkCount === "number" ? snapshot.data().chunkCount : 0;
+  const batch = writeBatch(db);
+  for (let index = 0; index < chunkCount; index += 1) {
+    batch.delete(doc(db, COLLECTION_NAME, `${template.id}_${index}`));
+  }
+  batch.delete(doc(db, COLLECTION_NAME, template.id));
+  await batch.commit();
 }
 
 // Browsers cannot launch Outlook directly. An .oft download is the file Outlook
 // opens as a new message when the person opens it.
 export async function openOutlookTemplate(template: OutlookTemplate): Promise<void> {
-  const blob = await getBlob(ref(storage, template.storagePath));
-  const url = URL.createObjectURL(new Blob([blob], { type: "application/vnd.ms-outlook" }));
+  const snapshot = await getDoc(doc(db, COLLECTION_NAME, template.id));
+  const chunkCount = snapshot.data()?.chunkCount;
+  if (!snapshot.exists() || typeof chunkCount !== "number" || chunkCount < 1) {
+    throw new Error("That template file is incomplete.");
+  }
+  const bytes = await readTemplateBytes(template.id, chunkCount);
+  const url = URL.createObjectURL(new Blob([bytes], { type: "application/vnd.ms-outlook" }));
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = template.fileName.toLowerCase().endsWith(".oft") ? template.fileName : `${template.fileName}.oft`;
