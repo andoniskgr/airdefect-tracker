@@ -49,9 +49,22 @@ service cloud.firestore {
     
     // Archived dates, and shared Outlook templates (kind == "outlook-template").
     // Archive dates are addressed by the user's email. Template documents use
-    // a separate id, so they are not treated as archived dates.
+    // a separate id. Any signed-in user can read templates. Only an admin can
+    // add, replace, or delete them.
     match /archivedDates/{userEmail} {
-      allow read, write: if request.auth != null;
+      allow read: if request.auth != null;
+      // Ordinary archive dates have no kind field. Template documents do.
+      allow create: if request.auth != null && !request.resource.data.keys().hasAny(['kind']);
+      allow create: if request.auth != null &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      allow update: if request.auth != null
+        && !resource.data.keys().hasAny(['kind'])
+        && !request.resource.data.keys().hasAny(['kind']);
+      allow update: if request.auth != null &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      allow delete: if request.auth != null && !resource.data.keys().hasAny(['kind']);
+      allow delete: if request.auth != null &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
     
     // Internal notices collection - allow all authenticated users to read all notices
@@ -101,10 +114,10 @@ service cloud.firestore {
       allow read: if request.auth != null;
     }
 
-    // Shared Outlook templates. Any signed-in user can list, upload, replace, or remove them.
+    // Shared Outlook templates. Any signed-in user can list them. Only an admin can change them.
     match /outlookTemplates/{templateId} {
       allow read: if request.auth != null;
-      allow create, update: if request.auth != null
+      allow create, update: if isAdmin()
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() < 240
@@ -115,7 +128,7 @@ service cloud.firestore {
         && request.resource.data.size <= 8 * 1024 * 1024
         && request.resource.data.uploadedByUid == request.auth.uid
         && request.resource.data.uploadedBy is string;
-      allow delete: if request.auth != null;
+      allow delete: if isAdmin();
     }
   }
 }

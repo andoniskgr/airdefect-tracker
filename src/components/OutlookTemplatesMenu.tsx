@@ -38,6 +38,7 @@ function uploadErrorMessage(error: unknown, fileName: string): string {
   if (error instanceof Error) {
     if (
       error.message.startsWith("Only Outlook") ||
+      error.message.startsWith("Only an administrator") ||
       error.message.startsWith("That template") ||
       error.message.startsWith("Template files")
     ) {
@@ -86,6 +87,7 @@ const OutlookTemplatesMenu = ({ variant = "nav" }: OutlookTemplatesMenuProps) =>
     return null;
   }
 
+  const isAdmin = userData?.role === "admin";
   const actor = {
     uid: currentUser.uid,
     label: userData?.userCode || currentUser.email || "User",
@@ -189,31 +191,37 @@ const OutlookTemplatesMenu = ({ variant = "nav" }: OutlookTemplatesMenuProps) =>
                 <Mail className="h-4 w-4 shrink-0" />
                 <span className="truncate">{template.name}</span>
               </button>
-              <button
-                type="button"
-                aria-label={`Delete ${template.name}`}
-                title={`Delete ${template.name}`}
-                className="rounded p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                onClick={() => {
-                  setMenuOpen(false);
-                  setPendingDelete(template);
-                }}
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
+              {isAdmin ? (
+                <button
+                  type="button"
+                  aria-label={`Delete ${template.name}`}
+                  title={`Delete ${template.name}`}
+                  className="rounded p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setPendingDelete(template);
+                  }}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              ) : null}
             </div>
           ))}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            disabled={uploading}
-            onSelect={(event) => {
-              event.preventDefault();
-              fileInputRef.current?.click();
-            }}
-          >
-            <Upload className="mr-2 h-4 w-4" />
-            {uploading ? "Uploading…" : "Upload template"}
-          </DropdownMenuItem>
+          {isAdmin ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                disabled={uploading}
+                onSelect={(event) => {
+                  event.preventDefault();
+                  fileInputRef.current?.click();
+                }}
+              >
+                <Upload className="mr-2 h-4 w-4" />
+                {uploading ? "Uploading…" : "Upload template"}
+              </DropdownMenuItem>
+            </>
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
       <AlertDialog

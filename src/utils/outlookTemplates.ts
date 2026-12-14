@@ -10,7 +10,7 @@ import {
   writeBatch,
   type DocumentData,
 } from "firebase/firestore";
-import { db } from "./firebaseDB";
+import { auth, db } from "./firebaseDB";
 import {
   base64ToBytes,
   bytesToBase64,
@@ -59,6 +59,17 @@ function mapTemplate(id: string, data: DocumentData): OutlookTemplate | null {
   };
 }
 
+async function assertCurrentUserIsAdmin(): Promise<void> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) {
+    throw new Error("Only an administrator can add or delete templates.");
+  }
+  const snapshot = await getDoc(doc(db, "users", uid));
+  if (snapshot.data()?.role !== "admin") {
+    throw new Error("Only an administrator can add or delete templates.");
+  }
+}
+
 function templatesQuery() {
   return query(collection(db, COLLECTION_NAME), where("kind", "==", TEMPLATE_KIND));
 }
@@ -95,6 +106,7 @@ async function readTemplateBytes(templateId: string, chunkCount: number): Promis
 }
 
 export async function uploadOutlookTemplate(file: File, actor: OutlookTemplateActor): Promise<OutlookTemplate> {
+  await assertCurrentUserIsAdmin();
   const reason = outlookTemplateRejectReason(file);
   if (reason) {
     throw new Error(reason);
@@ -143,6 +155,7 @@ export async function uploadOutlookTemplate(file: File, actor: OutlookTemplateAc
 }
 
 export async function deleteOutlookTemplate(template: OutlookTemplate): Promise<void> {
+  await assertCurrentUserIsAdmin();
   const snapshot = await getDoc(doc(db, COLLECTION_NAME, template.id));
   const chunkCount = typeof snapshot.data()?.chunkCount === "number" ? snapshot.data().chunkCount : 0;
   const batch = writeBatch(db);
