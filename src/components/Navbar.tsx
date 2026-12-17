@@ -17,6 +17,7 @@ import {
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { getVersionString } from "@/utils/version";
+import InstructionsMenu from "@/components/InstructionsMenu";
 import OutlookTemplatesMenu from "@/components/OutlookTemplatesMenu";
 
 const Navbar = () => {
@@ -86,6 +87,7 @@ const Navbar = () => {
                 <span>Admin Aircraft</span>
               </Link>
               <OutlookTemplatesMenu />
+              <InstructionsMenu />
             </div>
           )}
         </div>
@@ -182,6 +184,7 @@ const Navbar = () => {
               <span className="text-base">Notes</span>
             </a>
             <OutlookTemplatesMenu variant="mobile" />
+            <InstructionsMenu variant="mobile" />
 
             {/* Admin Links */}
             {userData?.role === "admin" && (

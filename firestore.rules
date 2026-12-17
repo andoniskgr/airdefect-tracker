@@ -47,13 +47,15 @@ service cloud.firestore {
       allow delete: if request.auth != null;
     }
     
-    // Archived dates, and shared Outlook templates (kind == "outlook-template").
-    // Archive dates are addressed by the user's email. Template documents use
-    // a separate id. Any signed-in user can read templates. Only an admin can
-    // add, replace, or delete them.
+    // Archived dates, shared Outlook templates (kind == "outlook-template"),
+    // and instruction PDFs (kind == "instruction-pdf").
+    // Archive dates are addressed by the user's email and have no kind field.
+    // Template and instruction documents use their own ids and a kind field.
+    // Any signed-in user can read these documents. Only an admin can add,
+    // replace, or delete a document that has a kind field.
     match /archivedDates/{userEmail} {
       allow read: if request.auth != null;
-      // Ordinary archive dates have no kind field. Template documents do.
+      // Ordinary archive dates have no kind field. Template and instruction documents do.
       allow create: if request.auth != null && !request.resource.data.keys().hasAny(['kind']);
       allow create: if request.auth != null &&
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
