@@ -44,6 +44,7 @@ import {
 } from "@/utils/instructionPdfs";
 import {
   deleteOutlookTemplate,
+  downloadOutlookTemplate,
   openOutlookTemplate,
   renameOutlookTemplate,
   subscribeOutlookTemplates,
@@ -219,8 +220,28 @@ const EmailsInstructionsMenu = ({ variant = "nav" }: EmailsInstructionsMenuProps
 
   const handleOpenEmail = async (template: OutlookTemplate) => {
     try {
-      await openOutlookTemplate(template);
-      toast.success(`Opening ${template.name} in Outlook. Open the downloaded file if Outlook does not start.`);
+      const result = await openOutlookTemplate(template);
+      if (result.mode === "download") {
+        toast.success(`Downloaded ${template.name}. Open it to start the message in Outlook.`);
+        return;
+      }
+      toast.success(
+        result.hasAttachments
+          ? `Opening ${template.name} in Outlook. Download the template if pictures or files are missing.`
+          : `Opening ${template.name} in Outlook.`,
+        result.hasAttachments
+          ? {
+              action: {
+                label: "Download",
+                onClick: () => {
+                  void downloadOutlookTemplate(template).catch(() => {
+                    toast.error(`Could not download ${template.name}.`);
+                  });
+                },
+              },
+            }
+          : undefined,
+      );
     } catch {
       toast.error(`Could not open ${template.name}.`);
     }
@@ -379,7 +400,7 @@ const EmailsInstructionsMenu = ({ variant = "nav" }: EmailsInstructionsMenuProps
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent className="z-[70] max-h-80 w-96 max-w-[calc(100vw-1.5rem)] overflow-y-auto overflow-x-hidden">
               <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-                Opens the template in Outlook
+                Opens a new message in Outlook
               </DropdownMenuLabel>
               {emailsLoading ? <DropdownMenuItem disabled>Loading emails…</DropdownMenuItem> : null}
               {emailsUnavailable ? <DropdownMenuItem disabled>Emails are unavailable.</DropdownMenuItem> : null}

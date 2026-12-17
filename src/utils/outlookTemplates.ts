@@ -22,6 +22,7 @@ import {
   outlookTemplateRenamePlan,
   splitTemplateBytes,
 } from "./outlookTemplateFiles";
+import { outlookLaunchPlan, parseOutlookTemplate } from "./outlookTemplateMessage";
 
 // Signed-in users can already read and write archivedDates. Archive dates are
 // stored under each person's email, so templates use their own document ids.
@@ -196,19 +197,51 @@ export async function deleteOutlookTemplate(template: OutlookTemplate): Promise<
   await batch.commit();
 }
 
-// Browsers cannot launch Outlook directly. An .oft download is the file Outlook
-// opens as a new message when the person opens it.
-export async function openOutlookTemplate(template: OutlookTemplate): Promise<void> {
+export interface OutlookTemplateOpenResult {
+  mode: "outlook" | "download";
+  hasAttachments: boolean;
+}
+
+// The .oft file is opened in Outlook when the message fits in a mail link.
+// A link the mail app cannot accept is downloaded so the full template is kept.
+export async function openOutlookTemplate(template: OutlookTemplate): Promise<OutlookTemplateOpenResult> {
+  const bytes = await loadTemplateBytes(template);
+  const parsed = parseOutlookTemplate(bytes);
+  const plan = parsed ? outlookLaunchPlan(parsed) : null;
+  if (!plan) {
+    downloadTemplateBytes(bytes, template.fileName);
+    return { mode: "download", hasAttachments: parsed?.hasAttachments ?? false };
+  }
+  launchMailClient(plan.url);
+  return { mode: "outlook", hasAttachments: plan.hasAttachments };
+}
+
+export async function downloadOutlookTemplate(template: OutlookTemplate): Promise<void> {
+  downloadTemplateBytes(await loadTemplateBytes(template), template.fileName);
+}
+
+async function loadTemplateBytes(template: OutlookTemplate): Promise<Uint8Array> {
   const snapshot = await getDoc(doc(db, COLLECTION_NAME, template.id));
   const chunkCount = snapshot.data()?.chunkCount;
   if (!snapshot.exists() || typeof chunkCount !== "number" || chunkCount < 1) {
     throw new Error("That template file is incomplete.");
   }
-  const bytes = await readTemplateBytes(template.id, chunkCount);
+  return readTemplateBytes(template.id, chunkCount);
+}
+
+function launchMailClient(url: string): void {
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+}
+
+function downloadTemplateBytes(bytes: Uint8Array, fileName: string): void {
   const url = URL.createObjectURL(new Blob([bytes], { type: "application/vnd.ms-outlook" }));
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = template.fileName.toLowerCase().endsWith(".oft") ? template.fileName : `${template.fileName}.oft`;
+  anchor.download = fileName.toLowerCase().endsWith(".oft") ? fileName : `${fileName}.oft`;
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
