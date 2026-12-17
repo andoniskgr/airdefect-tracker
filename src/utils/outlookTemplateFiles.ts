@@ -10,6 +10,24 @@ export function outlookTemplateDisplayName(fileName: string): string {
   return base || outlookTemplateFileName(fileName);
 }
 
+const INVALID_DISPLAY_NAME = /[\\/:*?"<>|]/;
+
+export function outlookTemplateRenamePlan(
+  input: string,
+): { name: string; fileName: string } | { error: string } {
+  const name = input.replace(/[\r\n]+/g, " ").replace(/\s+/g, " ").trim().replace(OFT_EXTENSION, "").trim();
+  if (!name) {
+    return { error: "Enter a name." };
+  }
+  if (name.length >= 240) {
+    return { error: "That name is too long." };
+  }
+  if (INVALID_DISPLAY_NAME.test(name)) {
+    return { error: "That name cannot include \\ / : * ? \" < > |." };
+  }
+  return { name, fileName: `${name}.oft` };
+}
+
 export const TEMPLATE_CHUNK_BYTES = 480_000;
 
 export function splitTemplateBytes(bytes: Uint8Array, chunkBytes = TEMPLATE_CHUNK_BYTES): Uint8Array[] {

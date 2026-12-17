@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentType } from "react";
-import { BookOpen, ChevronDown, Files, Mail, Trash2, Upload } from "lucide-react";
+import { BookOpen, ChevronDown, Files, Mail, Pencil, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import {
@@ -12,7 +12,16 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -28,6 +37,7 @@ import { cn } from "@/lib/utils";
 import {
   deleteInstructionPdf,
   openInstructionPdf,
+  renameInstructionPdf,
   subscribeInstructionPdfs,
   uploadInstructionPdf,
   type InstructionPdf,
@@ -35,6 +45,7 @@ import {
 import {
   deleteOutlookTemplate,
   openOutlookTemplate,
+  renameOutlookTemplate,
   subscribeOutlookTemplates,
   uploadOutlookTemplate,
   type OutlookTemplate,
@@ -62,7 +73,11 @@ function passedThrough(message: string): boolean {
     message.startsWith("That instruction") ||
     message.startsWith("That file") ||
     message.startsWith("Template files") ||
-    message.startsWith("Instruction files")
+    message.startsWith("Instruction files") ||
+    message.startsWith("Enter a name") ||
+    message.startsWith("That name") ||
+    message.startsWith("An email") ||
+    message.startsWith("An instruction")
   );
 }
 
@@ -82,36 +97,50 @@ function FileRows({
   icon: Icon,
   isAdmin,
   onOpen,
+  onRename,
   onDelete,
 }: {
   items: NamedFile[];
   icon: ComponentType<{ className?: string }>;
   isAdmin: boolean;
   onOpen: (item: NamedFile) => void;
+  onRename: (item: NamedFile) => void;
   onDelete: (item: NamedFile) => void;
 }) {
   return (
     <>
       {items.map((item) => (
-        <div key={item.id} className="flex items-center gap-1 rounded-sm pr-1 hover:bg-accent">
+        <div key={item.id} className="flex items-start gap-1 rounded-sm pr-1 hover:bg-accent">
           <button
             type="button"
-            className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-sm outline-none"
+            title={item.name}
+            className="flex min-w-0 flex-1 items-start gap-2 px-2 py-1.5 text-left text-sm outline-none"
             onClick={() => onOpen(item)}
           >
-            <Icon className="h-4 w-4 shrink-0" />
-            <span className="truncate">{item.name}</span>
+            <Icon className="mt-0.5 h-4 w-4 shrink-0" />
+            <span className="whitespace-normal break-words">{item.name}</span>
           </button>
           {isAdmin ? (
-            <button
-              type="button"
-              aria-label={`Delete ${item.name}`}
-              title={`Delete ${item.name}`}
-              className="rounded p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-              onClick={() => onDelete(item)}
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
+            <div className="flex shrink-0">
+              <button
+                type="button"
+                aria-label={`Rename ${item.name}`}
+                title={`Rename ${item.name}`}
+                className="rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+                onClick={() => onRename(item)}
+              >
+                <Pencil className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                aria-label={`Delete ${item.name}`}
+                title={`Delete ${item.name}`}
+                className="rounded p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                onClick={() => onDelete(item)}
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
           ) : null}
         </div>
       ))}
@@ -134,6 +163,9 @@ const EmailsInstructionsMenu = ({ variant = "nav" }: EmailsInstructionsMenuProps
   const [uploadingInstructions, setUploadingInstructions] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [pendingRename, setPendingRename] = useState<PendingDelete | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const [renaming, setRenaming] = useState(false);
 
   useEffect(() => {
     if (!currentUser) {
@@ -274,6 +306,33 @@ const EmailsInstructionsMenu = ({ variant = "nav" }: EmailsInstructionsMenuProps
     }
   };
 
+  const beginRename = (target: PendingDelete) => {
+    closeMenu();
+    setRenameValue(target.item.name);
+    setPendingRename(target);
+  };
+
+  const confirmRename = async () => {
+    if (!pendingRename) {
+      return;
+    }
+    const target = pendingRename;
+    setRenaming(true);
+    try {
+      const renamed =
+        target.kind === "email"
+          ? await renameOutlookTemplate(target.item, renameValue)
+          : await renameInstructionPdf(target.item, renameValue);
+      toast.success(`Renamed to ${renamed.name}.`);
+      setPendingRename(null);
+    } catch (error) {
+      const message = error instanceof Error && passedThrough(error.message) ? error.message : "";
+      toast.error(message || `Could not rename ${target.item.name}.`);
+    } finally {
+      setRenaming(false);
+    }
+  };
+
   const deleteDescription =
     pendingDelete?.kind === "email"
       ? "This removes only this email. The other emails stay in the list."
@@ -318,7 +377,7 @@ const EmailsInstructionsMenu = ({ variant = "nav" }: EmailsInstructionsMenuProps
               <Mail className="h-4 w-4" />
               Emails
             </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className="z-[70] max-h-80 w-72 overflow-y-auto">
+            <DropdownMenuSubContent className="z-[70] max-h-80 w-96 max-w-[calc(100vw-1.5rem)] overflow-y-auto overflow-x-hidden">
               <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
                 Opens the template in Outlook
               </DropdownMenuLabel>
@@ -338,6 +397,13 @@ const EmailsInstructionsMenu = ({ variant = "nav" }: EmailsInstructionsMenuProps
                   }
                   closeMenu();
                   void handleOpenEmail(template);
+                }}
+                onRename={(item) => {
+                  const template = templates.find((entry) => entry.id === item.id);
+                  if (!template) {
+                    return;
+                  }
+                  beginRename({ kind: "email", item: template });
                 }}
                 onDelete={(item) => {
                   const template = templates.find((entry) => entry.id === item.id);
@@ -370,7 +436,7 @@ const EmailsInstructionsMenu = ({ variant = "nav" }: EmailsInstructionsMenuProps
               <BookOpen className="h-4 w-4" />
               Instructions
             </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className="z-[70] max-h-80 w-72 overflow-y-auto">
+            <DropdownMenuSubContent className="z-[70] max-h-80 w-96 max-w-[calc(100vw-1.5rem)] overflow-y-auto overflow-x-hidden">
               <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
                 Opens the instruction PDF
               </DropdownMenuLabel>
@@ -392,6 +458,13 @@ const EmailsInstructionsMenu = ({ variant = "nav" }: EmailsInstructionsMenuProps
                   }
                   closeMenu();
                   void handleOpenInstruction(instruction);
+                }}
+                onRename={(item) => {
+                  const instruction = instructions.find((entry) => entry.id === item.id);
+                  if (!instruction) {
+                    return;
+                  }
+                  beginRename({ kind: "instruction", item: instruction });
                 }}
                 onDelete={(item) => {
                   const instruction = instructions.find((entry) => entry.id === item.id);
@@ -449,6 +522,43 @@ const EmailsInstructionsMenu = ({ variant = "nav" }: EmailsInstructionsMenuProps
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      <Dialog
+        open={pendingRename !== null}
+        onOpenChange={(open) => {
+          if (!open && !renaming) {
+            setPendingRename(null);
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Rename {pendingRename?.kind === "email" ? "email" : "instruction"}</DialogTitle>
+            <DialogDescription>The name is shown without the file extension.</DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void confirmRename();
+            }}
+          >
+            <Input
+              value={renameValue}
+              onChange={(event) => setRenameValue(event.target.value)}
+              autoFocus
+              disabled={renaming}
+              aria-label="File name"
+            />
+            <DialogFooter className="mt-4">
+              <Button type="button" variant="outline" disabled={renaming} onClick={() => setPendingRename(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={renaming || !renameValue.trim()}>
+                {renaming ? "Saving…" : "Save"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </>
   );
 };

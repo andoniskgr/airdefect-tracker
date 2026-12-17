@@ -8,6 +8,7 @@ import {
   outlookTemplateDisplayName,
   outlookTemplateFileName,
   outlookTemplateRejectReason,
+  outlookTemplateRenamePlan,
   splitTemplateBytes,
 } from "./outlookTemplateFiles.ts";
 
@@ -34,4 +35,13 @@ test("only non-empty oft files up to 8 MB are accepted", () => {
     "Template files must be 8 MB or smaller.",
   );
   assert.equal(outlookTemplateRejectReason({ name: "Delay notice.oft", size: 1200 }), null);
+});
+
+test("renaming an email keeps the title and drops the oft extension", () => {
+  assert.deepEqual(outlookTemplateRenamePlan("  Delay notice.oft  "), {
+    name: "Delay notice",
+    fileName: "Delay notice.oft",
+  });
+  assert.deepEqual(outlookTemplateRenamePlan("   "), { error: "Enter a name." });
+  assert.equal("error" in outlookTemplateRenamePlan("bad/name"), true);
 });

@@ -5,6 +5,7 @@ import {
   instructionPdfDisplayName,
   instructionPdfFileName,
   instructionPdfRejectReason,
+  instructionPdfRenamePlan,
 } from "./instructionFiles.ts";
 
 const pdfBytes = new TextEncoder().encode("%PDF-1.4\n");
@@ -31,4 +32,13 @@ test("only non-empty pdf files up to 8 MB are accepted", () => {
     instructionPdfRejectReason({ name: "notes.pdf", size: 4 }, new TextEncoder().encode("text")),
     "That file is not a PDF.",
   );
+});
+
+test("renaming an instruction keeps the title and drops the pdf extension", () => {
+  assert.deepEqual(instructionPdfRenamePlan("  Ramp check.pdf "), {
+    name: "Ramp check",
+    fileName: "Ramp check.pdf",
+  });
+  assert.deepEqual(instructionPdfRenamePlan("  .pdf "), { error: "Enter a name." });
+  assert.equal("error" in instructionPdfRenamePlan("notes: today"), true);
 });

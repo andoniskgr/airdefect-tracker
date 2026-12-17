@@ -6,6 +6,7 @@ import {
   onSnapshot,
   query,
   serverTimestamp,
+  updateDoc,
   where,
   writeBatch,
   type DocumentData,
@@ -18,6 +19,7 @@ import {
   outlookTemplateDisplayName,
   outlookTemplateFileName,
   outlookTemplateRejectReason,
+  outlookTemplateRenamePlan,
   splitTemplateBytes,
 } from "./outlookTemplateFiles";
 
@@ -48,10 +50,9 @@ function mapTemplate(id: string, data: DocumentData): OutlookTemplate | null {
   const fileName = outlookTemplateFileName(data.fileName);
   return {
     id,
-    name:
-      typeof data.name === "string" && data.name.trim()
-        ? data.name.trim()
-        : outlookTemplateDisplayName(fileName),
+    name: outlookTemplateDisplayName(
+      typeof data.name === "string" && data.name.trim() ? data.name : fileName,
+    ),
     fileName,
     size: typeof data.size === "number" ? data.size : 0,
     uploadedByUid: typeof data.uploadedByUid === "string" ? data.uploadedByUid : "",
@@ -62,11 +63,11 @@ function mapTemplate(id: string, data: DocumentData): OutlookTemplate | null {
 async function assertCurrentUserIsAdmin(): Promise<void> {
   const uid = auth.currentUser?.uid;
   if (!uid) {
-    throw new Error("Only an administrator can add or delete templates.");
+    throw new Error("Only an administrator can add, rename, or delete templates.");
   }
   const snapshot = await getDoc(doc(db, "users", uid));
   if (snapshot.data()?.role !== "admin") {
-    throw new Error("Only an administrator can add or delete templates.");
+    throw new Error("Only an administrator can add, rename, or delete templates.");
   }
 }
 
@@ -152,6 +153,35 @@ export async function uploadOutlookTemplate(file: File, actor: OutlookTemplateAc
   });
   await batch.commit();
   return template;
+}
+
+export async function renameOutlookTemplate(template: OutlookTemplate, nextName: string): Promise<OutlookTemplate> {
+  await assertCurrentUserIsAdmin();
+  const plan = outlookTemplateRenamePlan(nextName);
+  if ("error" in plan) {
+    throw new Error(plan.error);
+  }
+  if (plan.name === template.name && plan.fileName === template.fileName) {
+    return template;
+  }
+  const existingSnap = await getDocs(templatesQuery());
+  const clash = existingSnap.docs.some((entry) => {
+    if (entry.id === template.id) {
+      return false;
+    }
+    const label = outlookTemplateDisplayName(
+      typeof entry.data().name === "string" && entry.data().name.trim() ? entry.data().name : String(entry.data().fileName ?? ""),
+    );
+    return label.toLowerCase() === plan.name.toLowerCase();
+  });
+  if (clash) {
+    throw new Error("An email with that name already exists.");
+  }
+  await updateDoc(doc(db, COLLECTION_NAME, template.id), {
+    name: plan.name,
+    fileName: plan.fileName,
+  });
+  return { ...template, name: plan.name, fileName: plan.fileName };
 }
 
 export async function deleteOutlookTemplate(template: OutlookTemplate): Promise<void> {

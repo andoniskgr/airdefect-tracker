@@ -6,6 +6,7 @@ import {
   onSnapshot,
   query,
   serverTimestamp,
+  updateDoc,
   where,
   writeBatch,
   type DocumentData,
@@ -15,6 +16,7 @@ import {
   instructionPdfDisplayName,
   instructionPdfFileName,
   instructionPdfRejectReason,
+  instructionPdfRenamePlan,
 } from "./instructionFiles";
 import {
   base64ToBytes,
@@ -52,10 +54,9 @@ function mapInstruction(id: string, data: DocumentData): InstructionPdf | null {
   const fileName = instructionPdfFileName(data.fileName);
   return {
     id,
-    name:
-      typeof data.name === "string" && data.name.trim()
-        ? data.name.trim()
-        : instructionPdfDisplayName(fileName),
+    name: instructionPdfDisplayName(
+      typeof data.name === "string" && data.name.trim() ? data.name : fileName,
+    ),
     fileName,
     size: typeof data.size === "number" ? data.size : 0,
     uploadedByUid: typeof data.uploadedByUid === "string" ? data.uploadedByUid : "",
@@ -66,11 +67,11 @@ function mapInstruction(id: string, data: DocumentData): InstructionPdf | null {
 async function assertCurrentUserIsAdmin(): Promise<void> {
   const uid = auth.currentUser?.uid;
   if (!uid) {
-    throw new Error("Only an administrator can add or delete instructions.");
+    throw new Error("Only an administrator can add, rename, or delete instructions.");
   }
   const snapshot = await getDoc(doc(db, "users", uid));
   if (snapshot.data()?.role !== "admin") {
-    throw new Error("Only an administrator can add or delete instructions.");
+    throw new Error("Only an administrator can add, rename, or delete instructions.");
   }
 }
 
@@ -157,6 +158,37 @@ export async function uploadInstructionPdf(file: File, actor: InstructionPdfActo
   });
   await batch.commit();
   return instruction;
+}
+
+export async function renameInstructionPdf(instruction: InstructionPdf, nextName: string): Promise<InstructionPdf> {
+  await assertCurrentUserIsAdmin();
+  const plan = instructionPdfRenamePlan(nextName);
+  if ("error" in plan) {
+    throw new Error(plan.error);
+  }
+  if (plan.name === instruction.name && plan.fileName === instruction.fileName) {
+    return instruction;
+  }
+  const existingSnap = await getDocs(instructionsQuery());
+  const clash = existingSnap.docs.some((entry) => {
+    if (entry.id === instruction.id) {
+      return false;
+    }
+    const label = instructionPdfDisplayName(
+      typeof entry.data().name === "string" && entry.data().name.trim()
+        ? entry.data().name
+        : String(entry.data().fileName ?? ""),
+    );
+    return label.toLowerCase() === plan.name.toLowerCase();
+  });
+  if (clash) {
+    throw new Error("An instruction with that name already exists.");
+  }
+  await updateDoc(doc(db, COLLECTION_NAME, instruction.id), {
+    name: plan.name,
+    fileName: plan.fileName,
+  });
+  return { ...instruction, name: plan.name, fileName: plan.fileName };
 }
 
 export async function deleteInstructionPdf(instruction: InstructionPdf): Promise<void> {

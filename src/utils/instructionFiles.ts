@@ -12,6 +12,24 @@ export function instructionPdfDisplayName(fileName: string): string {
   return base || instructionPdfFileName(fileName);
 }
 
+const INVALID_DISPLAY_NAME = /[\\/:*?"<>|]/;
+
+export function instructionPdfRenamePlan(
+  input: string,
+): { name: string; fileName: string } | { error: string } {
+  const name = input.replace(/[\r\n]+/g, " ").replace(/\s+/g, " ").trim().replace(PDF_EXTENSION, "").trim();
+  if (!name) {
+    return { error: "Enter a name." };
+  }
+  if (name.length >= 240) {
+    return { error: "That name is too long." };
+  }
+  if (INVALID_DISPLAY_NAME.test(name)) {
+    return { error: "That name cannot include \\ / : * ? \" < > |." };
+  }
+  return { name, fileName: `${name}.pdf` };
+}
+
 function hasPdfHeader(bytes: Uint8Array): boolean {
   const limit = Math.min(bytes.byteLength, 1024);
   const header = PDF_HEADER.split("").map((char) => char.charCodeAt(0));
